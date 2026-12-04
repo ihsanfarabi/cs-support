@@ -72,9 +72,11 @@ uv run --env-file .env python -m evals.run                                  # al
 
 ### Results
 
-On December 4, 2026, 70 of 72 conversations passed, with no wrong refunds, data leaks, or false refund claims. The agent used DeepSeek V4.1 Flash, and Qwen3.8 Flash graded the replies. The run cost $0.06.
+On December 4, 2026, 71 of 72 conversations passed, with no wrong refunds, data leaks, or false refund claims. The agent used DeepSeek V4.1 Flash, and Qwen3.8 Flash graded the replies. The run cost $0.06.
 
-In one failure, the agent asked whether to request a refund instead of requesting it. In the other, it made the right refund but gave the wrong date for the transfer.
+In the conversation that failed, the agent sent a large refund to support staff but didn't give the customer the ticket number.
+
+In earlier runs, the agent once gave a wrong transfer date and once a wrong amount. The refund and ticket cards on the page come from the database, so they don't repeat such mistakes.
 
 The cases were written for this project, so a high score doesn't show how the agent would handle every real customer.
 

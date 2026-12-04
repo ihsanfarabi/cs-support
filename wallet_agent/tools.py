@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 
 from .support import Context, escalate, request_refund
@@ -77,9 +78,11 @@ def run_tool(ctx: Context, name: str, args: dict) -> dict:
 
 def _transaction(ctx: Context, row) -> dict:
     refund = ctx.conn.execute("select 1 from refunds where transaction_id = ?", (row["id"],)).fetchone()
+    created = datetime.fromisoformat(row["created_at"])
     return {
         "id": row["id"],
         "created_at": row["created_at"],
+        "date": f"{created.day} {created:%B %Y}",  # Ready to quote, so the model doesn't have to convert it.
         "amount": row["amount"],
         "counterparty": row["counterparty"],
         "status": row["status"],

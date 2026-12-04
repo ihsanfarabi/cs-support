@@ -45,3 +45,7 @@ def test_transactions_come_with_the_current_time(ctx):
     now = ctx("sari").now.isoformat()
     assert run_tool(ctx("sari"), "list_transactions", {})["now"] == now
     assert run_tool(ctx("sari"), "get_transaction", {"transaction_id": "TRX-301"})["now"] == now
+
+
+def test_transaction_date_is_ready_to_quote(ctx):
+    assert run_tool(ctx("rina"), "get_transaction", {"transaction_id": "TRX-101"})["date"] == "2 December 2026"
