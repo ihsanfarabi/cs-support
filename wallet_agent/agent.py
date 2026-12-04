@@ -1,4 +1,4 @@
-"""The agent loop: call Claude, run the tools it asks for, and repeat until it replies."""
+"""The agent loop: call the model, run the tools it asks for, and repeat until it replies."""
 
 import json
 import logging
@@ -13,7 +13,7 @@ import anthropic
 from .support import Context, escalate
 from .tools import TOOLS, run_tool
 
-MODEL = "claude-haiku-5-5"
+MODEL = "deepseek/deepseek-v4.1-flash-1017"  # An OpenRouter model name.
 MAX_MODEL_CALLS = 10
 
 SYSTEM_PROMPT = """\
@@ -75,7 +75,7 @@ def run_turn(
             message = explain_error(error)
             if message is None:
                 raise
-            log.error("Claude request failed: %s", error)
+            log.error("Model request failed: %s", error)
             _save_step(ctx, "error", {"error": type(error).__name__, "message": str(error)})
             yield {"type": "error", "message": message}
             return
@@ -105,9 +105,10 @@ def run_turn(
     yield {"type": "closed"}
 
 
-def usage_dict(usage) -> dict[str, int]:
-    keys = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-    return {key: getattr(usage, key) or 0 for key in keys}
+def usage_dict(usage) -> dict[str, float]:
+    """Token counts, and the cost in US dollars that OpenRouter adds."""
+    keys = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "cost")
+    return {key: getattr(usage, key, None) or 0 for key in keys}
 
 
 def _run_tools(ctx: Context, messages: list, response) -> Iterator[dict]:
@@ -147,13 +148,13 @@ def _cards(ctx: Context, block, result: dict) -> Iterator[dict]:
 
 
 def explain_error(error: Exception) -> str | None:
-    """What to tell the person using the app, or None if this is not a problem with the Claude API."""
+    """What to tell the person using the app, or None if this is not a problem with the model API."""
     # The SDK raises TypeError when no credentials are configured.
     no_credentials = isinstance(error, TypeError) and "authentication" in str(error)
     if no_credentials or isinstance(error, (anthropic.AuthenticationError, anthropic.CredentialsError)):
-        return "Claude API credentials are missing or invalid. See the README."
+        return "API credentials are missing or invalid. See the README."
     if isinstance(error, anthropic.PaymentRequiredError):
-        return "The Claude API account needs credit before the assistant can reply."
+        return "The API account needs credit before the assistant can reply."
     if isinstance(error, anthropic.AnthropicError):
         return "The assistant is unavailable right now. Please try again."
     return None
