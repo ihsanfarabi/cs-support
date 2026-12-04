@@ -19,7 +19,7 @@ export type Step = {
     error?: string;
     transactions?: unknown[];
     id?: string;
-    amount?: number;
+    amount?: number | null;
     status?: string;
     deducted?: boolean;
     title?: string;

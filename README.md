@@ -2,6 +2,35 @@
 
 An AI support agent for e-wallet customers. It investigates missing transfers, answers policy questions, and sends disputed payments to support staff. For a failed transfer, the agent can request a refund. The Python backend decides whether to credit the account or send the request for review.
 
+## Try the two-transfer demo
+
+**[Open the interactive replay](https://ihsanfarabi.github.io/cs-support/refund-replay.html)** to follow the request, inspect the recorded tool results, and read the agent’s full reply. The demo uses synthetic wallet data and runs in your browser without an API key.
+
+A customer asks, “Two of my transfers failed. I want both refunded.” Both payments left the wallet yesterday. Which amount returns to the balance immediately? Open the policy, then pick either transfer to inspect its recorded outcome.
+
+<details>
+<summary>Read the refund policy</summary>
+
+A failed transfer that debited the wallet qualifies for an automatic refund if it is at most Rp1,000,000 and no more than 30 days old. Support reviews larger or older transfers within two business days.
+
+</details>
+
+<details>
+<summary>Inspect Rp100,000 to Bayu Nugroho · TRX-202</summary>
+
+**Rp100,000 returned to the balance.** The backend recorded `refunded` for this transfer. All automatic refund checks passed.
+
+</details>
+
+<details>
+<summary>Inspect Rp5,000,000 to Tono Wijaya · TRX-201</summary>
+
+**Ticket #1 is pending staff review.** The backend recorded `escalated` because the amount exceeded the automatic limit. The customer received a ticket number. The Rp5,000,000 was still awaiting a decision when the conversation ended.
+
+</details>
+
+For offline use, [download the replay file](docs/refund-replay.html?raw=1) and open it in your browser. [View the saved evaluation, run 2](https://github.com/ihsanfarabi/cs-support/blob/e2affea43fbde59f1a4c4ca7801bf3951b1b8ee5/evals/results/latest.json#L5260-L5361).
+
 ![A customer receives a Rp250,000 refund, staff review a Rp5,000,000 refund, and another customer checks a pending transfer.](docs/refund-workflow.gif)
 
 [Watch the refund workflow with full-size text (MP4)](docs/refund-workflow.mp4). The recording replays three saved model conversations through the application.
