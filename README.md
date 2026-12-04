@@ -56,6 +56,21 @@ flowchart TD
 
 The agent loop is in [`agent.py`](wallet_agent/agent.py). It calls the model through the `anthropic` SDK, without an agent framework.
 
+## Change the web page
+
+The page is built with React and [Astryx](https://www.npmjs.com/package/@astryxdesign/core), from the code in [`web/`](web). The built page is in the repo, so you only need Node to change it:
+
+```bash
+cd web
+npm install
+npm test
+npm run build
+```
+
+While you work on it, `npm run dev` shows your changes right away. Keep the app running too.
+
+The colors and the typeface for amounts are in `src/themes/rupiah/rupiahTheme.ts`. After you change them, run `npx astryx theme build src/themes/rupiah/rupiahTheme.ts` before the build.
+
 ## Tests
 
 The free tests cover the refund rules, data access, agent loop, and web app with a scripted model:

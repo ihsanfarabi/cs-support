@@ -1,6 +1,7 @@
 import json
 import logging
 import queue
+import sqlite3
 import threading
 import uuid
 from contextlib import closing
@@ -12,14 +13,18 @@ from typing import Annotated
 import anthropic
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 
 from .agent import Conversation, run_turn
 from .db import connect
 from .seed import refresh_dates, seed
-from .support import decide_refund
+from .support import decide_refund, refund_checks
 
 log = logging.getLogger(__name__)
+
+# Built from web/ with `npm run build`.
+STATIC = Path(__file__).parent / "static"
 
 
 class NewConversation(BaseModel):
@@ -41,6 +46,26 @@ class Session:
     working: threading.Lock = field(default_factory=threading.Lock)
 
 
+def _decision(conn: sqlite3.Connection, customer_id: str, event: dict, now: datetime) -> dict | None:
+    """The refund decision in this event and the rules behind it, for the page. The model never sees this."""
+    if event["type"] != "step" or event["tool"] != "request_refund" or "outcome" not in event["result"]:
+        return None
+    result = event["result"]
+    tx = conn.execute(
+        "select * from transactions where id = ? and customer_id = ?",
+        (event["input"]["transaction_id"], customer_id),
+    ).fetchone()
+    return tx and {
+        "type": "decision",
+        "transaction_id": tx["id"],
+        "counterparty": tx["counterparty"],
+        "amount": tx["amount"],
+        "outcome": result["outcome"],
+        "reason": result["reason"],
+        "checks": refund_checks(tx, result["outcome"] == "already_refunded", now),
+    }
+
+
 def create_app(
     db_path: str = "demo.db", client=None, results_path: str = "evals/results/latest.json"
 ) -> FastAPI:
@@ -54,12 +79,15 @@ def create_app(
 
     @app.get("/")
     def page():
-        return FileResponse(Path(__file__).parent / "static" / "index.html")
+        # The names of the files in assets change with each build, so always check for a new page.
+        return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+
+    app.mount("/assets", StaticFiles(directory=STATIC / "assets"))
 
     @app.get("/api/customers")
     def customers():
         with closing(connect(db_path)) as conn:
-            return [dict(row) for row in conn.execute("select id, name from customers order by rowid")]
+            return [dict(row) for row in conn.execute("select id, name, balance from customers order by rowid")]
 
     @app.post("/api/conversations")
     def start(body: NewConversation):
@@ -93,9 +121,12 @@ def create_app(
 
         def work():
             try:
+                now = datetime.now(UTC)
                 with closing(connect(db_path)) as conn:
-                    for event in run_turn(client, conn, session.conversation, body.text, datetime.now(UTC)):
+                    for event in run_turn(client, conn, session.conversation, body.text, now):
                         events.put(event)
+                        if decision := _decision(conn, session.conversation.customer_id, event, now):
+                            events.put(decision)
             except Exception:
                 log.exception("The turn failed")
                 events.put({"type": "error", "message": "Something went wrong. Please try again."})
@@ -109,9 +140,10 @@ def create_app(
 
     @app.get("/api/reviews")
     def reviews():
+        now = datetime.now(UTC)
         with closing(connect(db_path)) as conn:
-            return [dict(row) for row in conn.execute(
-                """select r.*, t.amount, t.counterparty, t.created_at, c.name as customer
+            return [{**row, "checks": refund_checks(row, row["decision"] == "approved", now)} for row in conn.execute(
+                """select r.*, t.amount, t.counterparty, t.created_at, t.status, t.deducted, c.name as customer
                    from refund_reviews r join transactions t on t.id = r.transaction_id
                    join customers c on c.id = t.customer_id
                    order by r.decision is not null, r.rowid"""

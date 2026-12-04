@@ -1,8 +1,10 @@
 import json
+import re
 import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -41,7 +43,7 @@ def test_chat_streams_events(app_with, start):
 
 
 def test_lists_customers(app_with):
-    assert {"id": "rina", "name": "Rina"} in app_with(FakeClient()).get("/api/customers").json()
+    assert {"id": "rina", "name": "Rina", "balance": 750_000} in app_with(FakeClient()).get("/api/customers").json()
 
 
 def test_unknown_customer_or_conversation(app_with):
@@ -139,10 +141,30 @@ def test_results_are_null_until_a_run_exists(app_with, tmp_path):
     assert http.get("/api/results").json() == {"errors": 0}
 
 
-def test_page_never_inserts_html(app_with):
-    page = app_with(FakeClient()).get("/").text
-    assert "<title>" in page
-    assert "innerHTML" not in page and "insertAdjacentHTML" not in page
+def test_page_loads_its_files(app_with):
+    http = app_with(FakeClient())
+    files = re.findall(r'"(/assets/[^"]+)"', http.get("/").text)
+    assert files and all(http.get(file).status_code == 200 for file in files)
+
+
+def test_page_never_inserts_html():
+    source = "".join(path.read_text() for path in Path("web/src").glob("*.ts*"))
+    assert "createRoot" in source
+    assert not re.search("innerHTML|insertAdjacentHTML|<Markdown", source, re.IGNORECASE)
+
+
+def test_page_gets_the_decision_but_the_model_does_not(app_with, start):
+    client = FakeClient(use(("request_refund", {"transaction_id": "TRX-201"})), say("In review."))
+    http = app_with(client)
+    step, decision, *_ = events(http.post(start(http, "budi"), json={"text": "Refund me"}))
+    assert (step["type"], decision["type"], decision["outcome"]) == ("step", "decision", "escalated")
+    assert [check["rule"] for check in decision["checks"] if not check["passed"]] == ["Up to Rp1,000,000"]
+    assert "checks" not in json.dumps(client.calls[1]["messages"], default=str)
+
+
+def test_no_decision_for_another_customers_transaction(app_with, start):
+    http = app_with(FakeClient(use(("request_refund", {"transaction_id": "TRX-201"})), say("Not found.")))
+    assert [e["type"] for e in events(http.post(start(http), json={"text": "Refund"}))] == ["step", "reply"]
 
 
 def test_staff_decide_a_refund_once(app_with, start):
