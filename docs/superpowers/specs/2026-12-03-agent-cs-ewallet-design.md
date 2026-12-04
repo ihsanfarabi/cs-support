@@ -23,7 +23,7 @@ The app runs on a laptop. Other people see the repo, a README with real test res
 ### Out of scope
 
 - A public link and hosting.
-- A dashboard for support staff. Tickets are saved, and the ticket number appears in the chat.
+- A full dashboard for support staff. The Staff page only covers refunds that need a decision.
 - Real login, real payments, WhatsApp, and voice.
 - Multiple agents. One is enough for this job.
 
@@ -49,6 +49,7 @@ One Python application, with one agent. The model chooses the next step. Code co
 flowchart TD
     UI[Web page: chat, agent steps, test results] --> API[Web server: knows the signed-in customer]
     API --> LOOP[Agent loop]
+    API -->|Staff decisions| RULES
     EVAL[Test runner] --> LOOP
     LOOP <--> MODEL[Model, through OpenRouter]
     LOOP --> TOOLS[Tools]
@@ -100,7 +101,7 @@ LangGraph, a vector database, and Docker are left out. This version has one agen
 One English web page. The detailed layout is left to the builder.
 
 ```
-Demo Wallet        Signed in as: [Rina v]       [Chat] [Tests]
+Demo Wallet        Signed in as: [Rina v]       [Chat] [Staff] [Tests]
 --------------------------------+-------------------------------
 CHAT                            | AGENT STEPS
                                 |
@@ -115,6 +116,7 @@ your balance.                   | 3. Request refund
 
 - The app builds refund cards and ticket numbers from the database, not from the model's text.
 - Steps appear one by one while the agent works.
+- The Staff page lists refunds that need a decision, with buttons to refund or decline.
 - The Tests page shows the latest results. Before the first run, it says "No results yet."
 
 ## Simulated customers (proposed)
@@ -149,7 +151,7 @@ Choosing a customer replaces login. The choice is locked for the length of a con
 1. The transaction does not exist or belongs to someone else: **not found**. Both cases get the same answer.
 2. It was already refunded: return the existing refund and do not create another.
 3. The transfer did not fail, or the balance was not deducted: **reject** with the reason.
-4. It is over Rp1,000,000 or more than 30 days old: **create a ticket** **(proposed)**.
+4. It is over Rp1,000,000 or more than 30 days old: **create a ticket** and wait for a decision on the Staff page **(proposed)**. Until then, asking again returns the same ticket. After staff decline, asking again is rejected.
 5. Otherwise: create the refund and update the balance in one database transaction.
 
 Exactly Rp1,000,000 and exactly 30 days are still automatic. The database allows one refund per transaction, so a repeated request cannot pay twice.

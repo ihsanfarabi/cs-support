@@ -32,7 +32,7 @@ def seed(conn: sqlite3.Connection, now: datetime) -> None:
     """Replace everything in the database with the demo data."""
     with conn:
         conn.execute("begin immediate")
-        for table in ("steps", "tickets", "refunds", "transactions", "customers"):
+        for table in ("steps", "refund_reviews", "tickets", "refunds", "transactions", "customers"):
             conn.execute(f"delete from {table}")
         conn.executemany("insert into customers values (?, ?, ?)", CUSTOMERS)
         conn.executemany(

@@ -2,7 +2,8 @@ from datetime import timedelta
 
 import pytest
 
-from wallet_agent.support import escalate, request_refund
+from tests.conftest import NOW
+from wallet_agent.support import decide_refund, escalate, request_refund
 
 
 def test_eligible_refund_updates_balance_once(ctx, balance):
@@ -41,3 +42,32 @@ def test_ineligible(ctx, add_tx, balance, status, deducted):
 def test_one_ticket_per_conversation(ctx, conn):
     assert escalate(ctx("budi"), "first") == escalate(ctx("budi"), "second")
     assert conn.execute("select reason from tickets").fetchone()[0] == "first\nsecond"
+
+
+def test_staff_approval_pays_once(ctx, conn, balance):
+    request_refund(ctx("budi"), "TRX-201")
+    assert balance("budi") == 2_000_000
+    assert decide_refund(conn, "TRX-201", True, NOW)
+    assert not decide_refund(conn, "TRX-201", True, NOW)
+    assert balance("budi") == 7_000_000
+    assert request_refund(ctx("budi", "c2"), "TRX-201").outcome == "already_refunded"
+
+
+def test_declined_refund_stays_declined(ctx, conn, balance):
+    request_refund(ctx("budi"), "TRX-201")
+    assert decide_refund(conn, "TRX-201", False, NOW)
+    assert not decide_refund(conn, "TRX-201", True, NOW)
+    assert request_refund(ctx("budi", "c2"), "TRX-201").outcome == "rejected"
+    assert balance("budi") == 2_000_000
+
+
+def test_asking_again_during_review_keeps_the_first_ticket(ctx, conn):
+    first = request_refund(ctx("budi"), "TRX-201")
+    again = request_refund(ctx("budi", "c2"), "TRX-201")
+    assert (again.outcome, again.ticket_id) == ("escalated", first.ticket_id)
+    assert conn.execute("select count(*) from tickets").fetchone()[0] == 1
+
+
+def test_staff_can_only_decide_refunds_sent_to_them(conn, balance):
+    assert not decide_refund(conn, "TRX-101", True, NOW)
+    assert balance("rina") == 750_000
