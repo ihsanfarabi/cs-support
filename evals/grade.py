@@ -44,7 +44,7 @@ def load_cases() -> list[Case]:
 
 
 def prepare(case: Case, now: datetime) -> sqlite3.Connection:
-    """A fresh database with the demo data and this case's extra transactions."""
+    """A fresh database with sample accounts and this case's extra transactions."""
     conn = connect(":memory:")
     seed(conn, now)
     for tx in case.extra:

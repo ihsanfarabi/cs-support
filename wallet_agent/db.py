@@ -1,5 +1,7 @@
 import sqlite3
 
+DEFAULT_DB_PATH = "demo.db"  # Existing local installations use this filename.
+
 SCHEMA = """
 create table if not exists customers (
     id text primary key,

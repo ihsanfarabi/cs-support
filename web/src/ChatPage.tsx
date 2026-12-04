@@ -20,7 +20,7 @@ import type { Chat } from './useConversation';
 
 const MAX_LENGTH = 2000;
 
-export function ChatPage({ customer, chat, onReset }: { customer: Customer; chat: Chat; onReset: () => void }) {
+export function ChatPage({ customer, chat }: { customer: Customer; chat: Chat }) {
   const [text, setText] = useState('');
   const [areStepsOpen, setAreStepsOpen] = useState(false);
   const isWide = useMediaQuery('(min-width: 900px)');
@@ -53,17 +53,14 @@ export function ChatPage({ customer, chat, onReset }: { customer: Customer; chat
       }
       sendButton={<ChatSendButton isDisabled={cannotSend || !text.trim()} />}
       footerActions={
-        <>
-          <Button label="New chat" variant="ghost" size="sm" isDisabled={chat.busy} onClick={chat.restart} />
-          <Button label="Reset demo data" variant="ghost" size="sm" isDisabled={chat.busy} onClick={onReset} />
-        </>
+        <Button label="New chat" variant="ghost" size="sm" isDisabled={chat.busy} onClick={chat.restart} />
       }
     />
   );
 
   const ideas = (
     <EmptyState
-      title={`What does ${customer.name} need help with?`}
+      title="How can we help you?"
       headingLevel={2}
       actions={
         <VStack gap={2} hAlign="center">
@@ -102,7 +99,7 @@ export function ChatPage({ customer, chat, onReset }: { customer: Customer; chat
               <Balance customer={customer} isLarge />
               {decisions.length
                 ? decisions.toReversed().map((decision, i) => <DecisionSlip key={decisions.length - i} decision={decision} />)
-                : <Text color="secondary">When {customer.name} asks for a refund, the decision and the rules behind it appear here.</Text>}
+                : <Text color="secondary">Your refund decision and the rules behind it will appear here.</Text>}
               {stepCount > 0 && (
                 <VStack gap={4}>
                   <Heading level={2}>Agent steps</Heading>

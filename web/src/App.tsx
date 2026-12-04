@@ -10,7 +10,7 @@ import { StaffPage } from './StaffPage';
 import { TestsPage } from './TestsPage';
 import { useConversation } from './useConversation';
 
-const VIEWS = { chat: 'Chat', staff: 'Staff', tests: 'Tests' };
+const VIEWS = { chat: 'Chat', staff: 'Refund reviews', tests: 'Evaluations' };
 type View = keyof typeof VIEWS;
 
 /** The view named in the address, or null for other anchors such as the skip link. */
@@ -42,7 +42,7 @@ export function App() {
     list => { setCustomers(list); setCustomerId(id => id || list[0].id); setError(''); },
     reason => setError(problem(reason)),
   );
-  // Refunds change balances, both in the chat and on the Staff page.
+  // Refunds change balances, both in the chat and after staff review.
   const decisionCount = chat.items.filter(item => item.kind === 'decision').length;
   useEffect(() => { load(); }, [view, decisionCount]);
 
@@ -53,24 +53,24 @@ export function App() {
       banner={error && <Banner status="error" container="section" title="The customers could not be loaded" description={error} />}
       topNav={
         <TopNav
-          heading={<TopNavHeading heading="Demo Wallet support" />}
+          heading={<TopNavHeading heading="Wallet Support" />}
           startContent={Object.entries(VIEWS).map(([id, label]) => (
             <TopNavItem key={id} label={label} href={`#${id}`} isSelected={id === view} />
           ))}
           endContent={view === 'chat' && customer && (
             <Selector
-              label="Signed in as"
+              label="Customer account"
               isLabelHidden
               value={customerId}
               options={customers.map(({ id, name }) => ({ value: id, label: name }))}
-              renderValue={({ label }) => (isWide ? `Signed in as ${label}` : label)}
+              renderValue={({ label }) => (isWide ? `Customer account · ${label}` : label)}
               isDisabled={chat.busy}
               onChange={id => { setCustomerId(id); chat.restart(); }}
             />
           )}
         />
       }>
-      {view === 'chat' && customer && <ChatPage customer={customer} chat={chat} onReset={() => chat.reset().then(load)} />}
+      {view === 'chat' && customer && <ChatPage customer={customer} chat={chat} />}
       {view === 'staff' && <StaffPage />}
       {view === 'tests' && <TestsPage />}
     </AppShell>

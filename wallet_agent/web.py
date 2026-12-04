@@ -17,8 +17,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 
 from .agent import Conversation, run_turn
-from .db import connect
-from .seed import refresh_dates, seed
+from .db import DEFAULT_DB_PATH, connect
+from .seed import seed
 from .support import decide_refund, refund_checks
 
 log = logging.getLogger(__name__)
@@ -67,9 +67,9 @@ def _decision(conn: sqlite3.Connection, customer_id: str, event: dict, now: date
 
 
 def create_app(
-    db_path: str = "demo.db", client=None, results_path: str = "evals/results/latest.json"
+    db_path: str = DEFAULT_DB_PATH, client=None, results_path: str = "evals/results/latest.json"
 ) -> FastAPI:
-    app = FastAPI(title="Demo Wallet support")
+    app = FastAPI(title="Wallet Support")
     client = client or anthropic.Anthropic()
     sessions: dict[str, Session] = {}
 
@@ -93,8 +93,6 @@ def create_app(
     def start(body: NewConversation):
         if body.customer_id not in {customer["id"] for customer in customers()}:
             raise HTTPException(404, "Unknown customer.")
-        with closing(connect(db_path)) as conn:
-            refresh_dates(conn, datetime.now(UTC))
         conversation = Conversation(uuid.uuid4().hex, body.customer_id)
         sessions[conversation.id] = Session(conversation)
         return {"id": conversation.id}
@@ -160,14 +158,5 @@ def create_app(
     def results():
         path = Path(results_path)
         return json.loads(path.read_text()) if path.exists() else None
-
-    @app.post("/api/reset")
-    def reset():
-        if any(session.working.locked() for session in sessions.values()):
-            raise HTTPException(409, "The assistant is still working. Try again in a moment.")
-        sessions.clear()
-        with closing(connect(db_path)) as conn:
-            seed(conn, datetime.now(UTC))
-        return {"ok": True}
 
     return app

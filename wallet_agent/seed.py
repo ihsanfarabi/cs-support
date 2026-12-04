@@ -1,5 +1,9 @@
+import argparse
 import sqlite3
-from datetime import datetime, timedelta
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+
+from .db import DEFAULT_DB_PATH, connect
 
 CUSTOMERS = [
     ("rina", "Rina", 750_000),
@@ -20,16 +24,8 @@ TRANSACTIONS = [
 ]
 
 
-def refresh_dates(conn: sqlite3.Connection, now: datetime) -> None:
-    """Keep the demo transactions recent, so each customer's story still works days later."""
-    conn.executemany(
-        "update transactions set created_at = ? where id = ?",
-        [((now - age).isoformat(), id) for id, _, age, *_ in TRANSACTIONS],
-    )
-
-
 def seed(conn: sqlite3.Connection, now: datetime) -> None:
-    """Replace everything in the database with the demo data."""
+    """Replace everything in the database with sample accounts and transactions."""
     with conn:
         conn.execute("begin immediate")
         for table in ("steps", "refund_reviews", "tickets", "refunds", "transactions", "customers"):
@@ -39,3 +35,13 @@ def seed(conn: sqlite3.Connection, now: datetime) -> None:
             "insert into transactions values (?, ?, ?, ?, ?, ?, 1, ?)",
             [(id, customer, (now - age).isoformat(), *rest) for id, customer, age, *rest in TRANSACTIONS],
         )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Restore sample accounts and transactions in a local wallet database.")
+    parser.add_argument("--reset", action="store_true", required=True, help="Replace all wallet data in the database.")
+    parser.add_argument("--database", default=DEFAULT_DB_PATH, help="SQLite database path.")
+    args = parser.parse_args()
+    with closing(connect(args.database)) as conn:
+        seed(conn, datetime.now(UTC))
+    print(f"Restored sample accounts and transactions in {args.database}.")

@@ -25,7 +25,7 @@ export function TestsPage() {
           <EmptyState
             title="No results yet"
             headingLevel={1}
-            description="Run the tests with the real model to see how often the agent gets each kind of request right. The README explains how."
+            description="Run the model evaluations to see how the agent handles each kind of request. The README explains how."
           />
         )}
         {report && <Results report={report} />}
@@ -47,7 +47,7 @@ function Results({ report }: { report: Report }) {
   return (
     <VStack gap={6}>
       <VStack gap={1}>
-        <Heading level={1}>{passed} of {total} test runs passed</Heading>
+        <Heading level={1}>{passed} of {total} evaluation runs passed</Heading>
         <Text>
           {report.critical.length
             ? `${plural(report.critical.length, 'critical failure')}: a wrong refund, a data leak, or a false claim.`

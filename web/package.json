@@ -1,5 +1,5 @@
 {
-  "name": "demo-wallet-web",
+  "name": "wallet-support-web",
   "private": true,
   "type": "module",
   "scripts": {

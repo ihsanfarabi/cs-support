@@ -25,16 +25,7 @@ export function useConversation(customerId: string) {
     dispatch({ type: 'restart' });
   }
 
-  async function reset() {
-    try {
-      await api('/api/reset', {});
-      restart();
-    } catch (error) {
-      dispatch({ type: 'fail', message: problem(error) });
-    }
-  }
-
-  return { ...state, send, restart, reset };
+  return { ...state, send, restart };
 }
 
 export type Chat = ReturnType<typeof useConversation>;

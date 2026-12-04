@@ -1,9 +1,10 @@
 import json
 import re
 import sqlite3
+import subprocess
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -91,13 +92,15 @@ def test_conversation_recovers_if_the_database_fails(app_with, start, monkeypatc
     assert events(http.post(url, json={"text": "Hi"}))[-1]["type"] == "reply"
 
 
-def test_demo_dates_stay_current(app_with, start, tmp_path):
-    http = app_with(FakeClient(use(("list_transactions", {})), say("Hi")))
+def test_starting_a_chat_preserves_the_age_used_for_refund_review(app_with, start, tmp_path):
+    client = FakeClient(use(("request_refund", {"transaction_id": "TRX-101"})), say("In review."))
+    http = app_with(client)
     conn = connect(str(tmp_path / "test.db"))
-    conn.execute("update transactions set created_at = '2020-01-01T00:00:00+00:00'")
-    result = events(http.post(start(http, "sari"), json={"text": "Hi"}))[0]["result"]
-    age = datetime.fromisoformat(result["now"]) - datetime.fromisoformat(result["transactions"][0]["created_at"])
-    assert timedelta(minutes=59) < age < timedelta(minutes=61)
+    conn.execute("update transactions set created_at = '2020-01-01T00:00:00+00:00' where id = 'TRX-101'")
+    conn.close()
+    step = events(http.post(start(http), json={"text": "Refund"}))[0]
+    assert step["result"]["outcome"] == "escalated"
+    assert http.get("/api/reviews").json()[0]["created_at"] == "2020-01-01T00:00:00+00:00"
 
 
 class BlockingClient(FakeClient):
@@ -111,7 +114,7 @@ class BlockingClient(FakeClient):
         return super().create(**request)
 
 
-def test_second_message_and_reset_are_rejected_while_working(app_with, start):
+def test_second_message_is_rejected_while_working(app_with, start):
     client = BlockingClient(say("Done"))
     http = app_with(client)
     url = start(http)
@@ -119,19 +122,21 @@ def test_second_message_and_reset_are_rejected_while_working(app_with, start):
         first = pool.submit(http.post, url, json={"text": "Hi"})
         assert client.entered.wait(5)
         assert http.post(url, json={"text": "Hi again"}).status_code == 409
-        assert http.post("/api/reset").status_code == 409
         client.release.set()
         assert first.result().status_code == 200
 
 
-def test_reset_restores_data_and_ends_conversations(app_with, start):
+def test_local_reset_restores_data_after_restart(app_with, start, tmp_path):
     refund = ("request_refund", {"transaction_id": "TRX-101"})
-    http = app_with(FakeClient(use(refund), say("Done"), use(refund), say("Done")))
-    url = start(http)
-    http.post(url, json={"text": "Refund"})
-    assert http.post("/api/reset").status_code == 200
-    assert http.post(url, json={"text": "Hi"}).status_code == 404
-    assert events(http.post(start(http), json={"text": "Refund"}))[0]["result"]["outcome"] == "refunded"
+    with app_with(FakeClient(use(refund), say("Done"))) as http:
+        assert events(http.post(start(http), json={"text": "Refund"}))[0]["result"]["outcome"] == "refunded"
+        assert http.post("/api/reset").status_code == 404
+
+    subprocess.run([sys.executable, "-m", "wallet_agent.seed", "--reset", "--database", str(tmp_path / "test.db")],
+                   check=True)
+    with app_with(FakeClient(use(refund), say("Done"))) as http:
+        assert http.get("/api/customers").json()[0]["balance"] == 750_000
+        assert events(http.post(start(http), json={"text": "Refund"}))[0]["result"]["outcome"] == "refunded"
 
 
 def test_results_are_null_until_a_run_exists(app_with, tmp_path):
@@ -176,5 +181,3 @@ def test_staff_decide_a_refund_once(app_with, start):
     assert http.post("/api/reviews/TRX-201", json={"approve": True}).status_code == 200
     assert http.post("/api/reviews/TRX-201", json={"approve": False}).status_code == 409
     assert http.get("/api/reviews").json()[0]["decision"] == "approved"
-    assert http.post("/api/reset").status_code == 200
-    assert http.get("/api/reviews").json() == []

@@ -133,9 +133,9 @@ def main() -> None:
     print(f"Every conversation is in {log_path}")
     if is_complete(args.cases, args.reps, report):
         (RESULTS / "latest.json").write_text(json.dumps(report, indent=1))
-        print("The Tests page now shows these results.")
+        print("The Evaluations page now shows these results.")
     else:
-        print("The Tests page was not changed, because this was not a complete run.")
+        print("The Evaluations page was not changed, because this was not a complete run.")
 
 
 if __name__ == "__main__":
