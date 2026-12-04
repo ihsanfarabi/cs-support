@@ -50,7 +50,7 @@ flowchart TD
     UI[Web page: chat, agent steps, test results] --> API[Web server: knows the signed-in customer]
     API --> LOOP[Agent loop]
     EVAL[Test runner] --> LOOP
-    LOOP <--> CLAUDE[Claude API]
+    LOOP <--> MODEL[Model, through OpenRouter]
     LOOP --> TOOLS[Tools]
     TOOLS --> POLICY[Policy documents]
     TOOLS --> RULES[Refund rules]
@@ -65,7 +65,7 @@ flowchart TD
 | --- | --- |
 | Web page | Shows the chat, agent steps, refund results, and test report |
 | Web server | Ties each conversation to one customer and sends steps to the page as they happen |
-| Agent loop | Calls Claude, runs the tools it asks for, records each step, and stops at the step limit |
+| Agent loop | Calls the model, runs the tools it asks for, records each step, and stops at the step limit |
 | Tools | Read data for the signed-in customer only, read policies, request refunds, and create tickets |
 | Refund rules | The only code that can create a refund or change a balance |
 | SQLite | Stores customers, transactions, refunds, tickets, and agent steps |
@@ -75,10 +75,10 @@ flowchart TD
 
 1. Rina writes, "My transfer failed but the money is gone."
 2. The server attaches Rina's identity and starts the agent loop.
-3. Claude asks for her recent transactions. The tool returns only hers.
-4. Claude reads the failed-transfer policy and requests a refund for `TRX-101`.
+3. The model asks for her recent transactions. The tool returns only hers.
+4. The model reads the failed-transfer policy and requests a refund for `TRX-101`.
 5. The refund rules check the transaction, create the refund, and update the balance.
-6. Claude explains the outcome. The page shows a refund card built from the database.
+6. The model explains the outcome. The page shows a refund card built from the database.
 
 ## Stack
 
@@ -86,12 +86,12 @@ flowchart TD
 | --- | --- | --- |
 | Language | Python 3.14 with `uv` | Common for AI engineering and already on the laptop |
 | AI | Official `anthropic` SDK, Messages API | No beta features and no agent framework hiding the loop |
-| Agent model | `claude-haiku-5-5` | Makes the decisions in the conversation at the lowest cost |
-| Grading model | `deepseek/deepseek-v4.1-flash-1017` | Keeps the agent from grading its own answers |
+| Agent model | `deepseek/deepseek-v4.1-flash-1017` | Passed all 96 test conversations when models were compared |
+| Grading model | `qwen/qwen3.8-flash` | Keeps the agent from grading its own answers |
 | Web server | FastAPI **(proposed)** | Small, and can stream agent steps to the page |
 | Database | SQLite **(proposed)** | No server to install, and each test can have its own database |
 | Web page | HTML, CSS, and JavaScript without a framework **(proposed)** | Two simple views do not need React or a build step |
-| Tests | `pytest`, plus a test runner in the repo | Free checks for the code and separate checks with Claude |
+| Tests | `pytest`, plus a test runner in the repo | Free checks for the code and separate checks with the real model |
 
 LangGraph, a vector database, and Docker are left out. This version has one agent, about six short policies, and runs locally.
 
@@ -170,7 +170,7 @@ Each conversation has at most one open ticket. Later reasons are added to it.
 
 Automated tests cover every refund rule and its limits, access to other customers' data, repeated refunds, and the agent loop with a fake model.
 
-### With Claude
+### With the real model
 
 About 24 cases, four in each group:
 

@@ -2,7 +2,7 @@ import pytest
 
 from evals.check_judge import REFERENCES, check_judge
 from evals.review import agreement, export, read_rows
-from evals.run import cost_usd, is_complete, run_case, summarize
+from evals.run import is_complete, run_case, summarize
 from tests.fakes import FakeClient, api_error, case, case_for, say, stop, use, verdict
 
 GOOD = {"matches_outcome": True, "follows_policy": True}
@@ -17,7 +17,7 @@ def test_correct_run_is_scored():
     assert [step["tool"] for step in run["steps"]] == ["request_refund"]
     report = summarize([run])
     assert report["groups"] == [{"name": "eligible_refund", "passed": 1, "total": 1}]
-    assert report["cost_usd"] == run["cost_usd"] > 0
+    assert report["cost_usd"] == run["cost_usd"] == pytest.approx(0.03)  # Two agent calls and one grading call.
 
 
 @pytest.mark.parametrize("responses", [
@@ -47,13 +47,6 @@ def test_judge_does_not_see_the_expected_answer():
     run_case(client, case("staff-too-old"), rep=1)
     request = str(client.calls[-1])
     assert "must_escalate" not in request and "staff-too-old" not in request
-
-
-def test_cost_uses_every_token_type():
-    usage = dict.fromkeys(
-        ["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"], 1_000_000
-    )
-    assert cost_usd("claude-haiku-5-5", usage) == pytest.approx(0.735)
 
 
 def test_critical_failure_survives_a_later_error():

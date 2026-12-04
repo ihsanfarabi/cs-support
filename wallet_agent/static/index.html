@@ -290,7 +290,7 @@ function renderTests(report) {
   const root = $('tests');
   if (!report) {
     root.replaceChildren(el('h2', { textContent: 'No results yet' }),
-      el('p', { textContent: 'Run the tests with Claude to see how often the agent gets each kind of request right. The README explains how.' }));
+      el('p', { textContent: 'Run the tests with the real model to see how often the agent gets each kind of request right. The README explains how.' }));
     return;
   }
   const passed = report.groups.reduce((sum, g) => sum + g.passed, 0);

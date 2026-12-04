@@ -39,7 +39,7 @@ flowchart TD
     UI[Web page] --> API[Web server: knows the signed-in customer]
     API --> LOOP[Agent loop]
     EVAL[Test runner] --> LOOP
-    LOOP <--> CLAUDE[Claude API]
+    LOOP <--> MODEL[Model, through OpenRouter]
     LOOP --> TOOLS[Tools]
     TOOLS --> POLICY[Policy documents]
     TOOLS --> RULES[Refund rules]
@@ -52,7 +52,7 @@ flowchart TD
 - **Confirmations:** refund and ticket cards come from the database, not from what the model writes.
 - **When the agent can't finish:** the conversation goes to support staff.
 
-The agent loop is in [`agent.py`](wallet_agent/agent.py). It uses the Claude Messages API directly, without an agent framework.
+The agent loop is in [`agent.py`](wallet_agent/agent.py). It calls the model through the `anthropic` SDK, without an agent framework.
 
 ## Tests
 
@@ -62,7 +62,7 @@ The free tests cover the refund rules, data access, agent loop, and web app with
 uv run pytest
 ```
 
-Another 24 cases run real conversations with Claude, three times each. Code checks the refunds, balances, and tickets afterward. A second model checks whether the replies are true and follow policy. These runs use paid API credit:
+Another 24 cases run real conversations with the model, three times each. Code checks the refunds, balances, and tickets afterward. A second model checks whether the replies are true and follow policy. These runs use paid API credit:
 
 ```bash
 uv run --env-file .env python -m evals.check_judge                          # check the grading model first
@@ -72,9 +72,9 @@ uv run --env-file .env python -m evals.run                                  # al
 
 ### Results
 
-On December 4, 2026, 70 of 71 graded conversations passed, with no wrong refunds, data leaks, or false refund claims. One more conversation could not be graded. The agent used Claude Haiku 5.5, and DeepSeek V4.1 Flash graded the replies. The run cost $0.04.
+On December 4, 2026, 70 of 72 conversations passed, with no wrong refunds, data leaks, or false refund claims. The agent used DeepSeek V4.1 Flash, and Qwen3.8 Flash graded the replies. The run cost $0.06.
 
-In the conversation that failed, a customer asked for a person. The agent created a ticket but said it didn't know how long the wait would be, although the policy says 2 business days.
+In one failure, the agent asked whether to request a refund instead of requesting it. In the other, it made the right refund but gave the wrong date for the transfer.
 
 The cases were written for this project, so a high score doesn't show how the agent would handle every real customer.
 

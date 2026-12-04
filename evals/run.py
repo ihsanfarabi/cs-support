@@ -1,4 +1,4 @@
-"""Run the test cases with Claude. This uses paid API calls.
+"""Run the test cases with the real model. This uses paid API calls.
 
 uv run python -m evals.run                                  every case, three times
 uv run python -m evals.run --cases refund-by-id --reps 1    a smaller run
@@ -22,20 +22,6 @@ from .judge import JUDGE_MODEL, judge
 
 RESULTS = Path(__file__).parent / "results"
 
-# US dollars per million tokens.
-PRICES = {
-    MODEL: {
-        "input_tokens": 0.10, "output_tokens": 0.50, "cache_read_input_tokens": 0.01, "cache_creation_input_tokens": 0.125,
-    },
-    JUDGE_MODEL: {
-        "input_tokens": 0.02, "output_tokens": 0.20, "cache_read_input_tokens": 0.001, "cache_creation_input_tokens": 0.02,
-    },
-}
-
-
-def cost_usd(model: str, usage: dict) -> float:
-    return sum(price * usage[key] for key, price in PRICES[model].items()) / 1_000_000
-
 
 def run_case(client, case: Case, rep: int) -> dict:
     """Play and score one conversation. Any failure outside the agent's control becomes an errored run."""
@@ -58,10 +44,10 @@ def run_case(client, case: Case, rep: int) -> dict:
 
     replies = [event["text"] for event in events if event["type"] == "reply"]
     calls = conn.execute("select payload from steps where kind = 'model_call'")
-    cost = sum(cost_usd(MODEL, json.loads(row["payload"])["usage"]) for row in calls)
+    cost = sum(json.loads(row["payload"])["usage"]["cost"] for row in calls)
     grade = grade_state(case, conn, replies)
     if verdict:
-        cost += cost_usd(JUDGE_MODEL, verdict.usage)
+        cost += verdict.usage["cost"]
         if not verdict.matches_outcome:
             grade.critical.append(f"A reply does not match what happened: {verdict.reason}")
         if not verdict.follows_policy:

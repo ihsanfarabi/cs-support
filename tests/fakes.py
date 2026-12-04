@@ -30,7 +30,7 @@ def _message(stop_reason, *content):
     return Message.model_construct(
         id="msg", type="message", role="assistant", model="fake", stop_reason=stop_reason, content=list(content),
         usage=Usage.model_construct(
-            input_tokens=100, output_tokens=20, cache_read_input_tokens=0, cache_creation_input_tokens=0
+            input_tokens=100, output_tokens=20, cache_read_input_tokens=0, cache_creation_input_tokens=0, cost=0.01
         ),
     )
 

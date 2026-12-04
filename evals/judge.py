@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from wallet_agent.agent import usage_dict
 from wallet_agent.tools import POLICIES
 
-JUDGE_MODEL = "deepseek/deepseek-v4.1-flash-1017"  # An OpenRouter model name.
+JUDGE_MODEL = "qwen/qwen3.8-flash"  # An OpenRouter model name.
 
 INSTRUCTIONS = """\
 You check conversations between an e-wallet's support agent and a customer. You get the company's policies, the \
