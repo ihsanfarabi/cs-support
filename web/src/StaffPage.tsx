@@ -7,10 +7,10 @@ import { Heading, Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import { useEffect, useRef, useState } from 'react';
 import { api, get, problem, type Review } from './api';
-import { plural, rupiah } from './format';
+import { formatUsd, plural } from './format';
 import { Slip } from './Slip';
 
-const summary = (review: Review) => `Refund ${review.customer} ${rupiah(review.amount)}`;
+const summary = (review: Review) => `Refund ${review.customer} ${formatUsd(review.amount)}`;
 
 const details = (review: Review) => {
   const date = new Date(review.created_at).toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
@@ -54,7 +54,7 @@ export function StaffPage() {
               <Heading level={1} ref={heading} tabIndex={-1}>
                 {waiting.length ? `${plural(waiting.length, 'refund')} to review` : 'No refunds to review'}
               </Heading>
-              <Text color="secondary">Refunds over Rp1,000,000 or more than 30 days old need your decision.</Text>
+              <Text color="secondary">Refunds over $1,000.00 or more than 30 days old need your decision.</Text>
             </VStack>
           )}
           {error && <Banner status="error" title={reviews ? 'The decision was not saved' : 'The refunds could not be loaded'} description={error} />}
@@ -86,7 +86,7 @@ export function StaffPage() {
             title={choice.approve ? `${summary(choice.review)}?` : `Decline ${choice.review.customer}’s refund?`}
             description={choice.approve
               ? `The money goes back to ${choice.review.customer}’s balance. You can’t undo this.`
-              : `${choice.review.customer} will not get ${rupiah(choice.review.amount)} back. You can’t undo this.`}
+              : `${choice.review.customer} will not get ${formatUsd(choice.review.amount)} back. You can’t undo this.`}
             actionLabel={choice.approve ? 'Refund' : 'Decline'}
             actionVariant={choice.approve ? 'primary' : 'destructive'}
             isActionLoading={isSaving}

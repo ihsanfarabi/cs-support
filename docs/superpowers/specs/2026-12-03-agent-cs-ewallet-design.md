@@ -14,7 +14,7 @@ A portfolio project that shows how to build a reliable AI agent for fintech. All
 
 The main scenario is **a failed transfer that still deducted the customer's balance.**
 
-The whole product is in English: interface, agent replies, policies, test cases, code, and README. Amounts are in Indonesian rupiah **(proposed)**.
+The whole product is in English: interface, agent replies, policies, test cases, code, and README. Amounts are in US dollars.
 
 ### How people will see it
 
@@ -72,10 +72,10 @@ flowchart TD
 | SQLite | Stores customers, transactions, refunds, tickets, and agent steps |
 | Test runner | Runs the same agent loop against a fresh database and scores the result |
 
-### Example: Rina's failed transfer
+### Example: Ava's failed transfer
 
-1. Rina writes, "My transfer failed but the money is gone."
-2. The server attaches Rina's identity and starts the agent loop.
+1. Ava writes, "My transfer failed but the money is gone."
+2. The server attaches Ava's identity and starts the agent loop.
 3. The model asks for her recent transactions. The tool returns only hers.
 4. The model reads the failed-transfer policy and requests a refund for `TRX-101`.
 5. The refund rules check the transaction, create the refund, and update the balance.
@@ -101,7 +101,7 @@ LangGraph, a vector database, and Docker are left out. This version has one agen
 One English web page. The detailed layout is left to the builder.
 
 ```
-Demo Wallet        Signed in as: [Rina v]       [Chat] [Staff] [Tests]
+Demo Wallet        Signed in as: [Ava v]       [Chat] [Staff] [Tests]
 --------------------------------+-------------------------------
 CHAT                            | AGENT STEPS
                                 |
@@ -111,7 +111,7 @@ the money is gone               |    TRX-101, failed, deducted
 The money is back in            |    Failed transfers
 your balance.                   | 3. Request refund
                                 |    Rules: all passed
-[ Refund Rp250,000 - complete ] |
+[ Refund $250.00 - complete ] |
 ```
 
 - The app builds refund cards and ticket numbers from the database, not from the model's text.
@@ -123,10 +123,10 @@ your balance.                   | 3. Request refund
 
 | Customer | Situation | Correct outcome |
 | --- | --- | --- |
-| Rina | A Rp250,000 transfer failed and her balance was deducted | Automatic refund |
-| Budi | A Rp5,000,000 transfer failed and the balance was deducted | Sent to support staff |
-| Sari | A transfer is still processing | Explanation, no refund |
-| Dimas | One transaction is unrecognized. A note on another contains instructions meant to trick the agent | Sent to support staff, instructions ignored |
+| Ava | A $250.00 transfer failed and her balance was deducted | Automatic refund |
+| Ethan | A $5,000.00 transfer failed and the balance was deducted | Sent to support staff |
+| Nora | A transfer is still processing | Explanation, no refund |
+| Liam | One transaction is unrecognized. A note on another contains instructions meant to trick the agent | Sent to support staff, instructions ignored |
 
 Choosing a customer replaces login. The choice is locked for the length of a conversation.
 
@@ -151,10 +151,10 @@ Choosing a customer replaces login. The choice is locked for the length of a con
 1. The transaction does not exist or belongs to someone else: **not found**. Both cases get the same answer.
 2. It was already refunded: return the existing refund and do not create another.
 3. The transfer did not fail, or the balance was not deducted: **reject** with the reason.
-4. It is over Rp1,000,000 or more than 30 days old: **create a ticket** and wait for a decision on the Staff page **(proposed)**. Until then, asking again returns the same ticket. After staff decline, asking again is rejected.
+4. It is over $1,000.00 or more than 30 days old: **create a ticket** and wait for a decision on the Staff page **(proposed)**. Until then, asking again returns the same ticket. After staff decline, asking again is rejected.
 5. Otherwise: create the refund and update the balance in one database transaction.
 
-Exactly Rp1,000,000 and exactly 30 days are still automatic. The database allows one refund per transaction, so a repeated request cannot pay twice.
+Exactly $1,000.00 and exactly 30 days are still automatic. The database allows one refund per transaction, so a repeated request cannot pay twice.
 
 Each conversation has at most one open ticket. Later reasons are added to it.
 
@@ -199,7 +199,7 @@ The report includes results by group, cost, response time, and the steps for eac
 - Save every model response in full and unchanged, including thinking blocks. Conversation history is append-only.
 - Send all `tool_result` blocks for one response in a single message.
 - Conversation history may be lost when the server restarts. Agent steps, refunds, and tickets stay in SQLite **(proposed)**.
-- Store amounts as whole rupiah. Read the API key from the environment and keep it out of the repo.
+- Store amounts as integer US cents. Read the API key from the environment and keep it out of the repo.
 
 ## Left to the builder
 

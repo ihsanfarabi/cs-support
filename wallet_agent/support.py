@@ -5,8 +5,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
-MAX_AUTOMATIC_AMOUNT = 1_000_000
+MAX_AUTOMATIC_AMOUNT = 100_000  # US cents
 MAX_AUTOMATIC_AGE = timedelta(days=30)
+
+
+def format_usd(cents: int) -> str:
+    dollars, remainder = divmod(cents, 100)
+    return f"${dollars:,}.{remainder:02d}"
 
 
 @dataclass(frozen=True)
@@ -57,7 +62,7 @@ def request_refund(ctx: Context, transaction_id: str) -> RefundResult:
 
         reason = None
         if tx["amount"] > MAX_AUTOMATIC_AMOUNT:
-            reason = "The amount is over the automatic refund limit of Rp1,000,000."
+            reason = f"The amount is over the automatic refund limit of {format_usd(MAX_AUTOMATIC_AMOUNT)}."
         elif ctx.now - datetime.fromisoformat(tx["created_at"]) > MAX_AUTOMATIC_AGE:
             reason = "The transaction is more than 30 days old."
         if reason:
@@ -82,8 +87,8 @@ def refund_checks(tx: sqlite3.Row, refunded_before: bool, now: datetime) -> list
         {"rule": "Money left the balance", "value": yes_no[deducted], "passed": deducted},
         {"rule": "Not refunded before", "value": yes_no[not refunded_before], "passed": not refunded_before},
         {
-            "rule": f"Up to Rp{MAX_AUTOMATIC_AMOUNT:,}",
-            "value": f"Rp{tx['amount']:,}",
+            "rule": f"Up to {format_usd(MAX_AUTOMATIC_AMOUNT)}",
+            "value": format_usd(tx["amount"]),
             "passed": tx["amount"] <= MAX_AUTOMATIC_AMOUNT,
         },
         {

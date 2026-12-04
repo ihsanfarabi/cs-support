@@ -9,7 +9,7 @@ import { Step, Stepper } from '@astryxdesign/core/Stepper';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { Theme } from '@astryxdesign/core/theme';
 import { themes } from '../astryx-themes';
-import { rupiah } from '../format';
+import { formatUsd } from '../format';
 import { Steps } from '../Steps';
 import { recording } from './recording';
 
@@ -20,12 +20,12 @@ const policy = recording.steps.find(step => step.tool === 'read_policy')!.result
 export default function RefundReplay() {
   const [stage, setStage] = useState(0);
   return (
-    <Theme theme={themes.rupiah}>
+    <Theme theme={themes.wallet}>
       <Layout contentWidth={720} padding={5} defaultHasDividers
         header={<LayoutHeader>
           <VStack gap={4}>
             <VStack gap={1}>
-              <Text type="supporting">Wallet Support · Recorded demo</Text>
+              <Text type="supporting">Wallet Support · Recorded USD demo</Text>
               <Heading level={1}>Two failed transfers</Heading>
               <Text color="secondary">Follow one refund request from the customer’s message to the backend decisions.</Text>
             </VStack>
@@ -40,7 +40,7 @@ export default function RefundReplay() {
             <Card padding={4}><Text type="large">“{recording.request}”</Text></Card>
             <Text>Both transfers failed on 2 December and both amounts left the customer’s balance. Which payment can the backend return immediately?</Text>
             {transactions.map(tx => <VStack key={tx.id} gap={0}>
-              <Text weight="semibold">{rupiah(tx.amount)} to {tx.counterparty}</Text>
+              <Text weight="semibold">{formatUsd(tx.amount)} to {tx.counterparty}</Text>
               <Text type="supporting">{tx.id} · {tx.date}</Text>
             </VStack>)}
             <CollapsibleGroup type="multiple">
@@ -58,7 +58,7 @@ export default function RefundReplay() {
               return <Card key={tx.id} padding={0}>
                 <VStack gap={1} padding={4}>
                   <Text type="supporting">{tx.id} · {tx.counterparty}</Text>
-                  <Heading level={3} type="display-3">{rupiah(tx.amount)}</Heading>
+                  <Heading level={3} type="display-3">{formatUsd(tx.amount)}</Heading>
                   <Text>{step.result.reason}</Text>
                 </VStack>
                 <Section variant={credited ? 'returned' : 'staff'} paddingInline={4} paddingBlock={2}>

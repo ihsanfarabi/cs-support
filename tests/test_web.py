@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -27,7 +28,7 @@ def app_with(tmp_path):
 
 @pytest.fixture
 def start():
-    def make(http, customer_id="rina"):
+    def make(http, customer_id="ava"):
         id = http.post("/api/conversations", json={"customer_id": customer_id}).json()["id"]
         return f"/api/conversations/{id}/messages"
 
@@ -44,7 +45,17 @@ def test_chat_streams_events(app_with, start):
 
 
 def test_lists_customers(app_with):
-    assert {"id": "rina", "name": "Rina", "balance": 750_000} in app_with(FakeClient()).get("/api/customers").json()
+    assert {"id": "ava", "name": "Ava", "balance": 75_000} in app_with(FakeClient()).get("/api/customers").json()
+
+
+def test_existing_unversioned_balances_cannot_be_opened_as_usd(tmp_path):
+    path = str(tmp_path / "previous.db")
+    with closing(connect(path)) as conn:
+        conn.execute("insert into customers values ('existing', 'Existing customer', 750000)")
+    with pytest.raises(ValueError, match="different wallet format"):
+        create_app(path, FakeClient())
+    with closing(connect(path)) as conn:
+        assert conn.execute("select balance from customers").fetchone()[0] == 750000
 
 
 def test_unknown_customer_or_conversation(app_with):
@@ -135,7 +146,7 @@ def test_local_reset_restores_data_after_restart(app_with, start, tmp_path):
     subprocess.run([sys.executable, "-m", "wallet_agent.seed", "--reset", "--database", str(tmp_path / "test.db")],
                    check=True)
     with app_with(FakeClient(use(refund), say("Done"))) as http:
-        assert http.get("/api/customers").json()[0]["balance"] == 750_000
+        assert http.get("/api/customers").json()[0]["balance"] == 75_000
         assert events(http.post(start(http), json={"text": "Refund"}))[0]["result"]["outcome"] == "refunded"
 
 
@@ -161,9 +172,9 @@ def test_page_never_inserts_html():
 def test_page_gets_the_decision_but_the_model_does_not(app_with, start):
     client = FakeClient(use(("request_refund", {"transaction_id": "TRX-201"})), say("In review."))
     http = app_with(client)
-    step, decision, *_ = events(http.post(start(http, "budi"), json={"text": "Refund me"}))
+    step, decision, *_ = events(http.post(start(http, "ethan"), json={"text": "Refund me"}))
     assert (step["type"], decision["type"], decision["outcome"]) == ("step", "decision", "escalated")
-    assert [check["rule"] for check in decision["checks"] if not check["passed"]] == ["Up to Rp1,000,000"]
+    assert [check["rule"] for check in decision["checks"] if not check["passed"]] == ["Up to $1,000.00"]
     assert "checks" not in json.dumps(client.calls[1]["messages"], default=str)
 
 
@@ -175,9 +186,9 @@ def test_no_decision_for_another_customers_transaction(app_with, start):
 def test_staff_decide_a_refund_once(app_with, start):
     http = app_with(FakeClient(use(("request_refund", {"transaction_id": "TRX-201"})), say("In review.")))
     assert http.get("/api/reviews").json() == []
-    http.post(start(http, "budi"), json={"text": "Refund me"})
+    http.post(start(http, "ethan"), json={"text": "Refund me"})
     [review] = http.get("/api/reviews").json()
-    assert (review["customer"], review["amount"], review["decision"]) == ("Budi", 5_000_000, None)
+    assert (review["customer"], review["amount"], review["decision"]) == ("Ethan", 500_000, None)
     assert http.post("/api/reviews/TRX-201", json={"approve": True}).status_code == 200
     assert http.post("/api/reviews/TRX-201", json={"approve": False}).status_code == 409
     assert http.get("/api/reviews").json()[0]["decision"] == "approved"

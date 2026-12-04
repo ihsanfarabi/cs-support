@@ -7,14 +7,14 @@ const play = (...actions: Action[]) => actions.reduce(update, EMPTY);
 const event = (event: AgentEvent): Action => ({ type: 'event', event });
 
 test('reads events that are split across chunks', async () => {
-  const bytes = new TextEncoder().encode('{"type":"reply","text":"Rp1 é"}\n{"type":"closed"}\n');
+  const bytes = new TextEncoder().encode('{"type":"reply","text":"$1 é"}\n{"type":"closed"}\n');
   const body = new ReadableStream({
     start(controller) {
       for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
       controller.close();
     },
   });
-  expect(await Array.fromAsync(readEvents(new Response(body)))).toEqual([{ type: 'reply', text: 'Rp1 é' }, { type: 'closed' }]);
+  expect(await Array.fromAsync(readEvents(new Response(body)))).toEqual([{ type: 'reply', text: '$1 é' }, { type: 'closed' }]);
 });
 
 test('keeps each step with the message that caused it', () => {
@@ -29,7 +29,7 @@ test('shows a ticket once', () => {
 });
 
 test('shows a refund once, as a decision', () => {
-  const decision: AgentEvent = { type: 'decision', transaction_id: 'TRX-1', counterparty: 'Ani', amount: 1, outcome: 'refunded', reason: '', checks: [] };
+  const decision: AgentEvent = { type: 'decision', transaction_id: 'TRX-1', counterparty: 'James', amount: 1, outcome: 'refunded', reason: '', checks: [] };
   expect(play(event(decision), event({ type: 'refund' })).items).toEqual([{ kind: 'decision', decision }]);
 });
 

@@ -16,8 +16,8 @@ const text = {
  * Each color means one thing: blue is the app, green is money returned, purple is with staff, and red is declined.
  * Display text is for amounts of money.
  */
-export const rupiahTheme = defineTheme({
-  name: 'rupiah',
+export const walletTheme = defineTheme({
+  name: 'wallet',
   extends: neutralTheme,
   tokens: {
     '--color-background-surface': ['#ffffff', '#14212f'],

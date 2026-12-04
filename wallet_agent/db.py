@@ -1,6 +1,6 @@
 import sqlite3
 
-DEFAULT_DB_PATH = "demo.db"  # Existing local installations use this filename.
+DEFAULT_DB_PATH = "wallet-usd.db"  # Keep earlier demo databases in their original currency.
 
 SCHEMA = """
 create table if not exists customers (

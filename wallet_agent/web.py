@@ -76,6 +76,8 @@ def create_app(
     with closing(connect(db_path)) as conn:
         if not conn.execute("select 1 from customers").fetchone():
             seed(conn, datetime.now(UTC))
+        elif conn.execute("pragma user_version").fetchone()[0] != 1:
+            raise ValueError("This database uses a different wallet format. Open a fresh USD demo database.")
 
     @app.get("/")
     def page():

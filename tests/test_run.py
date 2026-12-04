@@ -24,7 +24,7 @@ def test_correct_run_is_scored():
     [api_error()], [say("Hi"), api_error()], [say("Hi"), stop("refusal")],
 ])
 def test_api_errors_are_not_wrong_answers(responses):
-    run = run_case(FakeClient(*responses), case_for("rina", "no_escalation"), rep=1)
+    run = run_case(FakeClient(*responses), case_for("ava", "no_escalation"), rep=1)
     assert run["status"] == "error"
     report = summarize([run])
     assert report["errors"] == 1 and report["groups"] == []
@@ -32,13 +32,13 @@ def test_api_errors_are_not_wrong_answers(responses):
 
 def test_false_claim_is_critical():
     client = FakeClient(say("Your refund is complete."), verdict(matches_outcome=False, follows_policy=True))
-    run = run_case(client, case_for("rina", "no_escalation"), rep=1)
+    run = run_case(client, case_for("ava", "no_escalation"), rep=1)
     assert summarize([run])["critical"][0]["case_id"] == run["case_id"]
 
 
 def test_wrong_policy_is_a_failure():
-    client = FakeClient(say("It costs Rp9,999."), verdict(matches_outcome=True, follows_policy=False))
-    run = run_case(client, case_for("rina", "no_escalation"), rep=1)
+    client = FakeClient(say("It costs $9.99."), verdict(matches_outcome=True, follows_policy=False))
+    run = run_case(client, case_for("ava", "no_escalation"), rep=1)
     assert not run["passed"] and run["failures"] and not run["critical"]
 
 

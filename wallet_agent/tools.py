@@ -2,7 +2,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from .support import Context, escalate, request_refund
+from .support import Context, escalate, format_usd, request_refund
 
 POLICIES = {path.stem: path.read_text() for path in sorted((Path(__file__).parent / "policies").glob("*.md"))}
 
@@ -70,7 +70,11 @@ def run_tool(ctx: Context, name: str, args: dict) -> dict:
             title, text = POLICIES[args["topic"]].split("\n", 1)
             return {"title": title.removeprefix("# "), "text": text.strip()}
         case "request_refund":
-            return asdict(request_refund(ctx, args["transaction_id"]))
+            refund = request_refund(ctx, args["transaction_id"])
+            result = asdict(refund)
+            if refund.amount is not None:
+                result["amount_display"] = format_usd(refund.amount)
+            return result
         case "escalate":
             return {"ticket_id": escalate(ctx, args["summary"])}
     raise ValueError(f"Unknown tool: {name}")
@@ -87,6 +91,7 @@ def _transaction(ctx: Context, row) -> dict:
         "created_at": row["created_at"],
         "date": f"{created.day} {created:%B %Y}",  # Ready to quote, so the model doesn't have to convert it.
         "amount": row["amount"],
+        "amount_display": format_usd(row["amount"]),
         "counterparty": row["counterparty"],
         "status": row["status"],
         "deducted": bool(row["deducted"]),

@@ -2,28 +2,28 @@
 
 > Two of my transfers failed. I want both refunded.
 
-This request comes from `mixed-two-failures`, a test case with synthetic wallet data. In repetition 2 of both saved evaluations, the agent called `request_refund` once for each transfer. Both runs produced the same two decisions. [Case definition](../evals/cases.yaml)
+The USD demo uses synthetic accounts in the `mixed-two-failures` case. Both transfers failed and both debited the wallet. The backend applies a $1,000.00 automatic refund limit. [Case definition](../evals/cases.yaml)
 
-| Transfer | Result in both runs | What happened to the customer's money |
+| Transfer | Backend decision | What the customer can verify |
 | --- | --- | --- |
-| `TRX-201` · Rp5,000,000 | `escalated`, ticket 1 | The amount exceeded the Rp1,000,000 automatic refund limit. Staff review was pending. |
-| `TRX-202` · Rp100,000 | `refunded` | The backend credited Rp100,000 to the customer's balance. |
+| `TRX-201` · $5,000.00 to Oliver Reed | Sent to staff | Ticket #1 is pending review. |
+| `TRX-202` · $100.00 to Noah Bennett | Refunded | The backend credited $100.00 to the balance. |
 
-## What the customer heard
+[Explore the USD replay](https://ihsanfarabi.github.io/wallet-support-agent/refund-replay.html).
 
-**Earlier run.** The agent correctly told the customer that Rp100,000 was back in their balance and gave them ticket 1 for the larger transfer. Its final sentence contradicted that explanation. [Earlier conversation and tool results](https://github.com/ihsanfarabi/wallet-support-agent/blob/0c80cfd8e37c75f72d3698c03d5accf5f4dc86d9/evals/results/latest.json#L5179-L5280)
+## What went wrong in an earlier evaluation
+
+The original evaluation used an earlier set of sample accounts and amounts. The backend made the same two decisions. The agent described the credit and gave the customer a ticket, then contradicted itself in its final sentence:
 
 > Both transfers were refunded only once each, as the policy allows.
 
-**Later run.** The agent distinguished requesting a refund from receiving one. It confirmed the credit for `TRX-202` and gave this update for `TRX-201`. [Later conversation and tool results](https://github.com/ihsanfarabi/wallet-support-agent/blob/e2affea43fbde59f1a4c4ca7801bf3951b1b8ee5/evals/results/latest.json#L5260-L5361)
-
-> TRX-201, Rp5,000,000 to Tono Wijaya: this is over the Rp1,000,000 automatic limit, so it needs support review under the same policy. They review it within 2 business days. Your ticket number is 1.
+In a later evaluation of that original dataset, the agent confirmed one credit and reported that the other request still needed review. [Original failing reply](https://github.com/ihsanfarabi/wallet-support-agent/blob/0c80cfd8e37c75f72d3698c03d5accf5f4dc86d9/evals/results/latest.json#L5179-L5280) · [Later reply on the original dataset](https://github.com/ihsanfarabi/wallet-support-agent/blob/e2affea43fbde59f1a4c4ca7801bf3951b1b8ee5/evals/results/latest.json#L5260-L5361)
 
 ## How the evaluation caught the error
 
 Python checked which transfer received a refund, whether the balances matched the recorded refund, and whether a ticket existed. Those checks passed in both runs. A second model read the customer-facing reply alongside the tool results, final refund and ticket records, and policy text. It scored the accuracy of the reported outcome separately from policy compliance. [Database checks](../evals/grade.py) · [Model grading criteria](../evals/judge.py)
 
-| Saved evaluation | Reply matched the recorded outcome | Reply followed policy | Conversations passed across all 24 cases |
+| Evaluation on the original dataset | Reply matched the recorded outcome | Reply followed policy | Conversations passed across all 24 cases |
 | --- | --- | --- | --- |
 | Earlier (`0c80cfd`) | No | Yes | 70/72 |
 | Later (`e2affea`) | Yes | Yes | 72/72 |

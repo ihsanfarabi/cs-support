@@ -6,7 +6,7 @@ import { Heading, Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import type { ReactNode } from 'react';
 import type { Check, Decision } from './api';
-import { rupiah } from './format';
+import { formatUsd } from './format';
 
 /** A refund and how it does on each rule. */
 export function Slip({ title, detail, checks, failed = 'purple', children }: {
@@ -51,7 +51,7 @@ export function DecisionSlip({ decision }: { decision: Decision }) {
   const { variant, text } = VERDICTS[decision.outcome];
   return (
     <Slip
-      title={`Refund ${rupiah(decision.amount)}`}
+      title={`Refund ${formatUsd(decision.amount)}`}
       detail={`Transfer to ${decision.counterparty}, ${decision.transaction_id}`}
       checks={decision.checks}
       failed={variant === 'declined' ? 'red' : 'purple'}>

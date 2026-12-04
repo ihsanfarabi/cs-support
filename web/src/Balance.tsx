@@ -3,7 +3,7 @@ import { VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { useEffect, useRef, useState } from 'react';
 import type { Customer } from './api';
-import { rupiah } from './format';
+import { formatUsd } from './format';
 
 const DURATION = 1000;
 
@@ -37,5 +37,5 @@ function Amount({ value, isLarge }: { value: number; isLarge: boolean }) {
     return () => cancelAnimationFrame(frame);
   }, [value, isStill]);
 
-  return <Text type={isLarge ? 'display-1' : 'display-3'} hasTabularNumbers>{rupiah(shown)}</Text>;
+  return <Text type={isLarge ? 'display-1' : 'display-3'} hasTabularNumbers>{formatUsd(shown)}</Text>;
 }

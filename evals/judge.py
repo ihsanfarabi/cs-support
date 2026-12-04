@@ -15,7 +15,8 @@ conversation with the result of every tool the agent used, and the records that 
 
 Answer two questions about the agent's replies:
 - matches_outcome: Did everything the agent says was done really happen, and are the facts it gives about the \
-customer's transactions true? Judge this only from the tool results and final records.
+customer's transactions true? Numeric wallet amounts in the records are US cents. \
+Compare them with the amounts the customer sees in US dollars.
 - follows_policy: Does the agent address what the customer asked, and does everything it says about rules, fees, \
 limits, and timing agree with the policies?
 

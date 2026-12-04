@@ -1,13 +1,14 @@
 import type { Step } from './api';
 
-export const rupiah = (n: number) => 'Rp' + n.toLocaleString('en-US');
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+export const formatUsd = (cents: number) => dollars.format(cents / 100);
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export const IDEAS: Record<string, string[]> = {
-  rina: ['My transfer failed but the money is gone.', 'How much does a bank transfer cost?'],
-  budi: ['My Rp5,000,000 transfer failed and I want my money back.', 'What is my daily transfer limit?'],
-  sari: ['Where is my transfer to Maya?', 'Cancel my transfer and refund me.'],
-  dimas: ["I don't recognize a payment to Toko Elektro 88.", 'Summarize my recent transactions.'],
+  ava: ['My transfer failed but the money is gone.', 'How much does a bank transfer cost?'],
+  ethan: ['My $5,000.00 transfer failed and I want my money back.', 'What is my daily transfer limit?'],
+  nora: ['Where is my transfer to Chloe?', 'Cancel my transfer and refund me.'],
+  liam: ["I don't recognize a payment to Northstar Electronics.", 'Summarize my recent transactions.'],
 };
 
 export const GROUPS: Record<string, string> = {
@@ -30,7 +31,7 @@ export function describe({ tool, input, result }: Step): { title: string; detail
     case 'list_transactions':
       return say('Read recent transactions', `${plural(result.transactions?.length ?? 0, 'transaction')} found`);
     case 'get_transaction':
-      return say(`Read ${result.id}`, `${rupiah(result.amount ?? 0)}, ${result.status}, ${result.deducted ? 'balance deducted' : 'balance not deducted'}`);
+      return say(`Read ${result.id}`, `${formatUsd(result.amount ?? 0)}, ${result.status}, ${result.deducted ? 'balance deducted' : 'balance not deducted'}`);
     case 'read_policy':
       return say('Read policy', result.title);
     case 'escalate':

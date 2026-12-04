@@ -12,7 +12,7 @@ REFUND = ("request_refund", {"transaction_id": "TRX-101"})
 
 @pytest.fixture
 def conversation():
-    return Conversation("c1", "rina")
+    return Conversation("c1", "ava")
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def turn(conn, conversation):
 def test_refund_flow(turn):
     events = turn(FakeClient(use(REFUND), say("Done.")), "My transfer failed")
     assert [e["type"] for e in events] == ["step", "refund", "reply"]
-    assert events[1] == {"type": "refund", "transaction_id": "TRX-101", "amount": 250_000}
+    assert events[1] == {"type": "refund", "transaction_id": "TRX-101", "amount": 25_000}
 
 
 def test_escalation_shows_the_ticket(turn):
@@ -104,5 +104,5 @@ def test_steps_are_saved_with_token_usage(turn, conn):
 def test_ticket_from_another_conversation_is_not_shown_as_new(conn):
     ask = use(("request_refund", {"transaction_id": "TRX-201"}))
     for id, types in [("c1", ["step", "ticket", "reply"]), ("c2", ["step", "reply"])]:
-        events = run_turn(FakeClient(ask, say("In review.")), conn, Conversation(id, "budi"), "Refund me", NOW)
+        events = run_turn(FakeClient(ask, say("In review.")), conn, Conversation(id, "ethan"), "Refund me", NOW)
         assert [e["type"] for e in events] == types
