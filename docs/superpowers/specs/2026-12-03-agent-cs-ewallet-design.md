@@ -91,7 +91,7 @@ flowchart TD
 | Grading model | `qwen/qwen3.8-flash` | Keeps the agent from grading its own answers |
 | Web server | FastAPI **(proposed)** | Small, and can stream agent steps to the page |
 | Database | SQLite **(proposed)** | No server to install, and each test can have its own database |
-| Web page | HTML, CSS, and JavaScript without a framework **(proposed)** | Two simple views do not need React or a build step |
+| Web page | React and Astryx, built with Vite | Ready-made chat components. The built page is in the repo, so running the app does not need Node |
 | Tests | `pytest`, plus a test runner in the repo | Free checks for the code and separate checks with the real model |
 
 LangGraph, a vector database, and Docker are left out. This version has one agent, about six short policies, and runs locally.

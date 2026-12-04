@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 
 from tests.conftest import NOW
-from wallet_agent.support import decide_refund, escalate, request_refund
+from wallet_agent.support import decide_refund, escalate, refund_checks, request_refund
 
 
 def test_eligible_refund_updates_balance_once(ctx, balance):
@@ -37,6 +37,20 @@ def test_ineligible(ctx, add_tx, balance, status, deducted):
     add_tx("TRX-900", "rina", 50_000, timedelta(days=1), status, deducted)
     assert request_refund(ctx("rina"), "TRX-900").outcome == "rejected"
     assert balance("rina") == 750_000
+
+
+@pytest.mark.parametrize("amount,age,status,deducted", [
+    (1_000_000, timedelta(days=30), "failed", 1),
+    (1_000_001, timedelta(days=1), "failed", 1),
+    (50_000, timedelta(days=30, seconds=1), "failed", 1),
+    (50_000, timedelta(days=1), "processing", 1),
+    (50_000, timedelta(days=1), "failed", 0),
+])
+def test_checks_agree_with_the_decision(ctx, conn, add_tx, amount, age, status, deducted):
+    add_tx("TRX-900", "rina", amount, age, status, deducted)
+    tx = conn.execute("select * from transactions where id = 'TRX-900'").fetchone()
+    passed = all(check["passed"] for check in refund_checks(tx, False, NOW))
+    assert passed == (request_refund(ctx("rina"), "TRX-900").outcome == "refunded")
 
 
 def test_one_ticket_per_conversation(ctx, conn):

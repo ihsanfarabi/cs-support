@@ -72,6 +72,28 @@ def request_refund(ctx: Context, transaction_id: str) -> RefundResult:
         return RefundResult("refunded", "All refund rules passed.", tx["amount"])
 
 
+def refund_checks(tx: sqlite3.Row, refunded_before: bool, now: datetime) -> list[dict]:
+    """How a transaction does on each rule, for people to read. request_refund makes the decision."""
+    age = now - datetime.fromisoformat(tx["created_at"])
+    yes_no = {True: "Yes", False: "No"}
+    failed, deducted = tx["status"] == "failed", bool(tx["deducted"])
+    return [
+        {"rule": "Transfer failed", "value": yes_no[failed], "passed": failed},
+        {"rule": "Money left the balance", "value": yes_no[deducted], "passed": deducted},
+        {"rule": "Not refunded before", "value": yes_no[not refunded_before], "passed": not refunded_before},
+        {
+            "rule": f"Up to Rp{MAX_AUTOMATIC_AMOUNT:,}",
+            "value": f"Rp{tx['amount']:,}",
+            "passed": tx["amount"] <= MAX_AUTOMATIC_AMOUNT,
+        },
+        {
+            "rule": f"{MAX_AUTOMATIC_AGE.days} days old or less",
+            "value": {0: "Less than a day", 1: "1 day"}.get(age.days, f"{age.days} days"),
+            "passed": age <= MAX_AUTOMATIC_AGE,
+        },
+    ]
+
+
 def decide_refund(conn: sqlite3.Connection, transaction_id: str, approve: bool, now: datetime) -> bool:
     """Record the staff's decision and pay if approved. False if this refund is not waiting for one."""
     with conn:

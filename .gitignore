@@ -6,3 +6,4 @@ __pycache__/
 .superpowers/
 evals/results/runs/
 evals/results/review.csv
+node_modules/
