@@ -4,7 +4,9 @@ An AI agent that handles customer support for a simulated e-wallet. It looks up 
 
 The main idea: **the model decides what to do next, and code decides whether money moves.**
 
-![Rina gets an automatic refund for a failed transfer, then staff approve a larger one for Budi](docs/demo.gif)
+![Rina gets an automatic refund, staff approve Budi’s larger refund, and Sari’s refund is declined because her transfer is still processing.](docs/demo.gif)
+
+[Watch the 37-second demo (MP4)](docs/demo.mp4)
 
 ## Try it
 
