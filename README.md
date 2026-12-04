@@ -6,6 +6,12 @@ An AI support agent for e-wallet customers. It investigates missing transfers, a
 
 [Watch the refund workflow with full-size text (MP4)](docs/refund-workflow.mp4). The recording replays three saved model conversations through the application.
 
+## Case study: two failed transfers, one refund
+
+A customer asked, “Two of my transfers failed. I want both refunded.” The backend returned Rp100,000 to the customer's balance and opened ticket 1 for staff to review the Rp5,000,000 transfer. The agent described each outcome correctly, then told the customer, “Both transfers were refunded only once each, as the policy allows.”
+
+The database checks passed. A second model compared the reply with the refund and ticket records and flagged the last sentence. In a later run of the same case, the agent reported one refund and one pending review. [Compare the two replies and their tool results](docs/refund-case-study.md).
+
 ## Refund workflow
 
 | Customer request | What happens |
@@ -32,8 +38,6 @@ flowchart LR
 - **Customer confirmation.** The chat shows the transaction, amount, and checks behind a decision. Refund and ticket confirmations use database records. The agent's written explanation appears alongside them. [Web API](wallet_agent/web.py) · [Decision receipt](web/src/Slip.tsx)
 
 ## Evaluation
-
-In one earlier run, the agent said it had refunded two transfers. The database recorded one. The evaluation checks both sides of that failure: Python checks refunds, balances, and tickets after each conversation. A second model checks the reply against the actions taken and the applicable policy.
 
 **72 of 72 conversations passed in the saved December 4, 2026 run.** DeepSeek V4.1 Flash handled 24 project-specific cases three times each, and Qwen3.8 Flash graded the replies. The run cost approximately US$0.05. Four earlier runs with different instructions passed 70 or 71 conversations, including errors in dates, amounts, or refund counts. Open **Evaluations** in the app to inspect individual runs. [Cases](evals/cases.yaml) · [Grading logic](evals/grade.py) · [Saved results](evals/results/latest.json)
 
