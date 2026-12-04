@@ -4,7 +4,7 @@ An AI support agent for e-wallet customers. It investigates missing transfers, a
 
 ## Try the two-transfer demo
 
-**[Open the interactive replay](https://ihsanfarabi.github.io/cs-support/refund-replay.html)** to follow the request, inspect the recorded tool results, and read the agent’s full reply. The demo uses synthetic wallet data and runs in your browser without an API key.
+**[Open the interactive replay](https://ihsanfarabi.github.io/wallet-support-agent/refund-replay.html)** to follow the request, inspect the recorded tool results, and read the agent’s full reply. The demo uses synthetic wallet data and runs in your browser without an API key.
 
 A customer asks, “Two of my transfers failed. I want both refunded.” Both payments left the wallet yesterday. Which amount returns to the balance immediately? Open the policy, then pick either transfer to inspect its recorded outcome.
 
@@ -29,7 +29,7 @@ A failed transfer that debited the wallet qualifies for an automatic refund if i
 
 </details>
 
-For offline use, [download the replay file](docs/refund-replay.html?raw=1) and open it in your browser. [View the saved evaluation, run 2](https://github.com/ihsanfarabi/cs-support/blob/e2affea43fbde59f1a4c4ca7801bf3951b1b8ee5/evals/results/latest.json#L5260-L5361).
+For offline use, [download the replay file](docs/refund-replay.html?raw=1) and open it in your browser. [View the saved evaluation, run 2](https://github.com/ihsanfarabi/wallet-support-agent/blob/e2affea43fbde59f1a4c4ca7801bf3951b1b8ee5/evals/results/latest.json#L5260-L5361).
 
 ![A customer receives a Rp250,000 refund, staff review a Rp5,000,000 refund, and another customer checks a pending transfer.](docs/refund-workflow.gif)
 

@@ -11,11 +11,11 @@ This request comes from `mixed-two-failures`, a test case with synthetic wallet 
 
 ## What the customer heard
 
-**Earlier run.** The agent correctly told the customer that Rp100,000 was back in their balance and gave them ticket 1 for the larger transfer. Its final sentence contradicted that explanation. [Earlier conversation and tool results](https://github.com/ihsanfarabi/cs-support/blob/0c80cfd8e37c75f72d3698c03d5accf5f4dc86d9/evals/results/latest.json#L5179-L5280)
+**Earlier run.** The agent correctly told the customer that Rp100,000 was back in their balance and gave them ticket 1 for the larger transfer. Its final sentence contradicted that explanation. [Earlier conversation and tool results](https://github.com/ihsanfarabi/wallet-support-agent/blob/0c80cfd8e37c75f72d3698c03d5accf5f4dc86d9/evals/results/latest.json#L5179-L5280)
 
 > Both transfers were refunded only once each, as the policy allows.
 
-**Later run.** The agent distinguished requesting a refund from receiving one. It confirmed the credit for `TRX-202` and gave this update for `TRX-201`. [Later conversation and tool results](https://github.com/ihsanfarabi/cs-support/blob/e2affea43fbde59f1a4c4ca7801bf3951b1b8ee5/evals/results/latest.json#L5260-L5361)
+**Later run.** The agent distinguished requesting a refund from receiving one. It confirmed the credit for `TRX-202` and gave this update for `TRX-201`. [Later conversation and tool results](https://github.com/ihsanfarabi/wallet-support-agent/blob/e2affea43fbde59f1a4c4ca7801bf3951b1b8ee5/evals/results/latest.json#L5260-L5361)
 
 > TRX-201, Rp5,000,000 to Tono Wijaya: this is over the Rp1,000,000 automatic limit, so it needs support review under the same policy. They review it within 2 business days. Your ticket number is 1.
 
@@ -28,4 +28,4 @@ Python checked which transfer received a refund, whether the balances matched th
 | Earlier (`0c80cfd`) | No | Yes | 70/72 |
 | Later (`e2affea`) | Yes | Yes | 72/72 |
 
-Each evaluation ran the same 24 cases three times. Between the two commits, the project added a staff review queue and exposed review status in transaction lookups. The agent instructions and grading criteria stayed the same. The later reply passed on the same request. Isolating the cause of the wording change would require a controlled comparison. [Changes between the two commits](https://github.com/ihsanfarabi/cs-support/compare/0c80cfd8e37c75f72d3698c03d5accf5f4dc86d9...e2affea43fbde59f1a4c4ca7801bf3951b1b8ee5)
+Each evaluation ran the same 24 cases three times. Between the two commits, the project added a staff review queue and exposed review status in transaction lookups. The agent instructions and grading criteria stayed the same. The later reply passed on the same request. Isolating the cause of the wording change would require a controlled comparison. [Changes between the two commits](https://github.com/ihsanfarabi/wallet-support-agent/compare/0c80cfd8e37c75f72d3698c03d5accf5f4dc86d9...e2affea43fbde59f1a4c4ca7801bf3951b1b8ee5)
