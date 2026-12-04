@@ -78,6 +78,9 @@ def run_tool(ctx: Context, name: str, args: dict) -> dict:
 
 def _transaction(ctx: Context, row) -> dict:
     refund = ctx.conn.execute("select 1 from refunds where transaction_id = ?", (row["id"],)).fetchone()
+    review = ctx.conn.execute(
+        "select coalesce(decision, 'pending') from refund_reviews where transaction_id = ?", (row["id"],)
+    ).fetchone()
     created = datetime.fromisoformat(row["created_at"])
     return {
         "id": row["id"],
@@ -89,4 +92,5 @@ def _transaction(ctx: Context, row) -> dict:
         "deducted": bool(row["deducted"]),
         "note": row["note"],
         "refunded": refund is not None,
+        "refund_review": review and review[0],
     }

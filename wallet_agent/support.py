@@ -47,6 +47,14 @@ def request_refund(ctx: Context, transaction_id: str) -> RefundResult:
         if not tx["deducted"]:
             return RefundResult("rejected", "The balance was not deducted for this transaction.")
 
+        review = conn.execute(
+            "select ticket_id, decision from refund_reviews where transaction_id = ?", (transaction_id,)
+        ).fetchone()
+        if review and review["decision"] == "declined":
+            return RefundResult("rejected", "Support reviewed this refund and declined it.")
+        if review:
+            return RefundResult("escalated", "Support is already reviewing this refund.", ticket_id=review["ticket_id"])
+
         reason = None
         if tx["amount"] > MAX_AUTOMATIC_AMOUNT:
             reason = "The amount is over the automatic refund limit of Rp1,000,000."
@@ -54,16 +62,35 @@ def request_refund(ctx: Context, transaction_id: str) -> RefundResult:
             reason = "The transaction is more than 30 days old."
         if reason:
             ticket_id = escalate(ctx, f"Refund review for {transaction_id}: {reason}")
+            conn.execute(
+                "insert into refund_reviews (transaction_id, ticket_id, reason) values (?, ?, ?)",
+                (transaction_id, ticket_id, reason),
+            )
             return RefundResult("escalated", reason, ticket_id=ticket_id)
 
-        conn.execute(
-            "insert into refunds (transaction_id, amount, created_at) values (?, ?, ?)",
-            (transaction_id, tx["amount"], ctx.now.isoformat()),
-        )
-        conn.execute(
-            "update customers set balance = balance + ? where id = ?", (tx["amount"], ctx.customer_id)
-        )
+        _pay(conn, tx, ctx.now)
         return RefundResult("refunded", "All refund rules passed.", tx["amount"])
+
+
+def decide_refund(conn: sqlite3.Connection, transaction_id: str, approve: bool, now: datetime) -> bool:
+    """Record the staff's decision and pay if approved. False if this refund is not waiting for one."""
+    with conn:
+        conn.execute("begin immediate")
+        decided = conn.execute(
+            "update refund_reviews set decision = ? where transaction_id = ? and decision is null",
+            ("approved" if approve else "declined", transaction_id),
+        ).rowcount
+        if decided and approve:
+            _pay(conn, conn.execute("select * from transactions where id = ?", (transaction_id,)).fetchone(), now)
+        return bool(decided)
+
+
+def _pay(conn: sqlite3.Connection, tx: sqlite3.Row, now: datetime) -> None:
+    conn.execute(
+        "insert into refunds (transaction_id, amount, created_at) values (?, ?, ?)",
+        (tx["id"], tx["amount"], now.isoformat()),
+    )
+    conn.execute("update customers set balance = balance + ? where id = ?", (tx["amount"], tx["customer_id"]))
 
 
 def escalate(ctx: Context, reason: str) -> int:

@@ -1,5 +1,7 @@
 import pytest
 
+from tests.conftest import NOW
+from wallet_agent.support import decide_refund
 from wallet_agent.tools import TOOLS, run_tool
 
 
@@ -49,3 +51,14 @@ def test_transactions_come_with_the_current_time(ctx):
 
 def test_transaction_date_is_ready_to_quote(ctx):
     assert run_tool(ctx("rina"), "get_transaction", {"transaction_id": "TRX-101"})["date"] == "2 December 2026"
+
+
+def test_transaction_shows_the_staff_decision(ctx, conn):
+    def review():
+        return run_tool(ctx("budi"), "get_transaction", {"transaction_id": "TRX-201"})["refund_review"]
+
+    assert review() is None
+    run_tool(ctx("budi"), "request_refund", {"transaction_id": "TRX-201"})
+    assert review() == "pending"
+    decide_refund(conn, "TRX-201", False, NOW)
+    assert review() == "declined"

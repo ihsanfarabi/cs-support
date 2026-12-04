@@ -29,6 +29,12 @@ create table if not exists tickets (
     reason text not null,
     created_at text not null
 );
+create table if not exists refund_reviews (
+    transaction_id text primary key references transactions(id),
+    ticket_id integer not null references tickets(id),
+    reason text not null,
+    decision text check (decision in ('approved', 'declined'))
+);
 create table if not exists steps (
     id integer primary key,
     conversation_id text not null,

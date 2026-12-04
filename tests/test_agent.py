@@ -99,3 +99,10 @@ def test_steps_are_saved_with_token_usage(turn, conn):
     rows = conn.execute("select kind, payload from steps order by id").fetchall()
     assert [r["kind"] for r in rows] == ["model_call", "tool", "model_call"]
     assert json.loads(rows[0]["payload"])["usage"]["input_tokens"] == 100
+
+
+def test_ticket_from_another_conversation_is_not_shown_as_new(conn):
+    ask = use(("request_refund", {"transaction_id": "TRX-201"}))
+    for id, types in [("c1", ["step", "ticket", "reply"]), ("c2", ["step", "reply"])]:
+        events = run_turn(FakeClient(ask, say("In review.")), conn, Conversation(id, "budi"), "Refund me", NOW)
+        assert [e["type"] for e in events] == types

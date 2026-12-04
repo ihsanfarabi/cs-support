@@ -143,3 +143,16 @@ def test_page_never_inserts_html(app_with):
     page = app_with(FakeClient()).get("/").text
     assert "<title>" in page
     assert "innerHTML" not in page and "insertAdjacentHTML" not in page
+
+
+def test_staff_decide_a_refund_once(app_with, start):
+    http = app_with(FakeClient(use(("request_refund", {"transaction_id": "TRX-201"})), say("In review.")))
+    assert http.get("/api/reviews").json() == []
+    http.post(start(http, "budi"), json={"text": "Refund me"})
+    [review] = http.get("/api/reviews").json()
+    assert (review["customer"], review["amount"], review["decision"]) == ("Budi", 5_000_000, None)
+    assert http.post("/api/reviews/TRX-201", json={"approve": True}).status_code == 200
+    assert http.post("/api/reviews/TRX-201", json={"approve": False}).status_code == 409
+    assert http.get("/api/reviews").json()[0]["decision"] == "approved"
+    assert http.post("/api/reset").status_code == 200
+    assert http.get("/api/reviews").json() == []

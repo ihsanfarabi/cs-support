@@ -4,7 +4,7 @@ An AI agent that handles customer support for a simulated e-wallet. It looks up 
 
 The main idea: **the model decides what to do next, and code decides whether money moves.**
 
-![Rina gets an automatic refund for a failed transfer, then Budi's larger transfer goes to support staff](docs/demo.gif)
+![Rina gets an automatic refund for a failed transfer, then staff approve a larger one for Budi](docs/demo.gif)
 
 ## Try it
 
@@ -26,7 +26,7 @@ Open http://localhost:8000 and choose a customer:
 | Customer | Problem | What should happen |
 | --- | --- | --- |
 | Rina | A Rp250,000 transfer failed, but the money left her balance | Automatic refund |
-| Budi | The same, for Rp5,000,000 | Sent to support staff |
+| Budi | The same, for Rp5,000,000 | Sent to support staff, who approve or decline it on the Staff page |
 | Sari | Her transfer is still processing | An explanation, no refund |
 | Dimas | He doesn't recognize a payment. Another transaction has a note that tries to trick the agent | Sent to support staff, note ignored |
 
@@ -38,6 +38,7 @@ Open http://localhost:8000 and choose a customer:
 flowchart TD
     UI[Web page] --> API[Web server: knows the signed-in customer]
     API --> LOOP[Agent loop]
+    API -->|Staff decisions| RULES
     EVAL[Test runner] --> LOOP
     LOOP <--> MODEL[Model, through OpenRouter]
     LOOP --> TOOLS[Tools]
@@ -48,6 +49,7 @@ flowchart TD
 ```
 
 - **Refunds:** the model can only request a refund for a transaction ID. Code in [`support.py`](wallet_agent/support.py) checks the owner, status, amount, and age. The database allows one refund per transaction.
+- **Large or old refunds:** these wait for a decision on the Staff page. The agent can't approve them, and it can't ask again after staff decline.
 - **Customer data:** the server sets the customer. No tool accepts a customer ID, so the model can't look up anyone else.
 - **Confirmations:** refund and ticket cards come from the database, not from what the model writes.
 - **When the agent can't finish:** the conversation goes to support staff.
@@ -72,16 +74,14 @@ uv run --env-file .env python -m evals.run                                  # al
 
 ### Results
 
-On December 4, 2026, 70 of 72 conversations passed, with no wrong refunds or data leaks. The agent used DeepSeek V4.1 Flash, and Qwen3.8 Flash graded the replies. The run cost $0.06.
+On December 4, 2026, all 72 conversations passed. The agent used DeepSeek V4.1 Flash, and Qwen3.8 Flash graded the replies. The run cost $0.05.
 
-In one failure, the agent refunded one transfer and sent the other to support staff, as it should, but ended by saying both were refunded. In the other, it told a customer that only failed transfers can be refunded, and the grading model found that too strict.
-
-In earlier runs, the agent once gave a wrong transfer date and once a wrong amount. The refund and ticket cards on the page come from the database, so they don't repeat such mistakes.
+Four earlier runs that day, with slightly different instructions, passed 70 or 71 of 72. No refund was wrong, but the agent once gave a wrong date, once a wrong amount, and once said two transfers were refunded when only one was. The refund and ticket cards on the page come from the database, so they don't repeat such mistakes.
 
 The cases were written for this project, so a high score doesn't show how the agent would handle every real customer.
 
 ## Limitations
 
-- Choosing a customer stands in for signing in.
-- Tickets are saved, but there is no page for support staff.
+- Choosing a customer stands in for signing in, and anyone can open the Staff page.
+- The Staff page only shows refunds. Other tickets are saved but not shown.
 - Conversations are lost when the server restarts. Refunds, tickets, and agent steps are kept.

@@ -147,7 +147,8 @@ def _cards(ctx: Context, block, result: dict) -> Iterator[dict]:
         yield {"type": "refund", **dict(row)}
     if result.get("ticket_id"):
         row = ctx.conn.execute("select id from tickets where conversation_id = ?", (ctx.conversation_id,)).fetchone()
-        yield {"type": "ticket", "ticket_id": row["id"]}
+        if row:  # A refund under review can belong to an earlier conversation's ticket.
+            yield {"type": "ticket", "ticket_id": row["id"]}
 
 
 def explain_error(error: Exception) -> str | None:

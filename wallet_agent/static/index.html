@@ -67,15 +67,20 @@ textarea { flex: 1; resize: none; height: 3rem; padding: .65rem .9rem; border: 1
 details summary { cursor: pointer; color: var(--blue); width: fit-content; }
 pre { margin: .4rem 0 0; font-size: .8rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-#tests { max-width: 56rem; }
-#tests h2 { font-size: 1.6rem; line-height: 1.25; font-weight: 600; }
+#tests, #staff { max-width: 56rem; }
+#tests h2, #staff h2 { font-size: 1.6rem; line-height: 1.25; font-weight: 600; }
 #tests h3 { margin: 2rem 0 .5rem; font-size: 1.1rem; }
-#tests p { max-width: 42rem; margin-top: .4rem; }
+#tests p, #staff p { max-width: 42rem; margin-top: .4rem; }
 table { border-collapse: collapse; width: 100%; background: var(--paper); margin-top: 1.25rem; }
 th, td { text-align: left; padding: .6rem 1rem; border-bottom: 1px solid var(--line); }
 th:last-child, td:last-child { text-align: right; }
 #tests details { background: var(--paper); padding: .6rem 1rem; border-bottom: 1px solid var(--line); }
 .bad { color: var(--red); }
+.review { background: var(--paper); padding: 1rem 1.25rem; margin-top: 1rem; border-left: 5px solid var(--line); }
+.review.waiting { border-color: var(--purple); }
+.review h3 { font-size: 1.1rem; font-weight: 600; }
+.review div { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .8rem; }
+.review .paid { color: var(--green); }
 
 @media (max-width: 52rem) {
   #chat { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
@@ -88,9 +93,10 @@ th:last-child, td:last-child { text-align: right; }
 <body>
 <header>
   <h1>Demo Wallet support</h1>
-  <label>Signed in as <select id="customer"></select></label>
+  <label id="signed-in">Signed in as <select id="customer"></select></label>
   <nav aria-label="Views">
     <button id="show-chat" aria-current="page">Chat</button>
+    <button id="show-staff">Staff</button>
     <button id="show-tests">Tests</button>
   </nav>
 </header>
@@ -115,6 +121,7 @@ th:last-child, td:last-child { text-align: right; }
       </div>
     </aside>
   </section>
+  <section id="staff" hidden></section>
   <section id="tests" hidden></section>
 </main>
 <script>
@@ -280,6 +287,41 @@ $('reset').onclick = async () => {
   try { await api('/api/reset', {}); restart(); } catch (error) { fail(error.message, false); }
 };
 
+async function loadStaff(problem = '') {
+  const root = $('staff');
+  let reviews;
+  try { reviews = await (await api('/api/reviews')).json(); }
+  catch { return root.replaceChildren(el('h2', { textContent: 'The refunds could not be loaded' })); }
+  const waiting = reviews.filter(review => !review.decision).length;
+  root.replaceChildren(
+    el('h2', { textContent: waiting ? `${plural(waiting, 'refund')} to review` : 'No refunds to review', tabIndex: -1 }),
+    el('p', { textContent: 'Refunds over Rp1,000,000 or more than 30 days old need your decision.' }),
+    el('p', { className: 'bad', role: 'alert', textContent: problem }),
+    ...reviews.map(reviewItem));
+}
+
+function reviewItem(review) {
+  const date = new Date(review.created_at).toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+  const item = el('article', { className: review.decision ? 'review' : 'review waiting' },
+    el('h3', { textContent: `${rupiah(review.amount)} to ${review.counterparty}` }),
+    el('p', { textContent: `${review.customer}, ${review.transaction_id}, ${date}, ticket ${review.ticket_id}` }),
+    el('p', { textContent: review.reason }));
+  if (review.decision) {
+    const paid = review.decision === 'approved';
+    item.append(el('p', { className: paid ? 'paid' : 'bad', textContent: paid ? 'Refunded' : 'Declined' }));
+    return item;
+  }
+  const button = (textContent, className, approve) => el('button', { textContent, className, onclick: async () => {
+    item.querySelectorAll('button').forEach(node => { node.disabled = true; });
+    let problem;
+    try { await api(`/api/reviews/${review.transaction_id}`, { approve }); } catch (error) { problem = error.message; }
+    await loadStaff(problem);
+    $('staff').querySelector('h2').focus();
+  } });
+  item.append(el('div', {}, button(`Refund ${rupiah(review.amount)}`, 'primary', true), button('Decline', '', false)));
+  return item;
+}
+
 const GROUPS = {
   eligible_refund: 'Refunds that should be paid', ineligible_refund: 'Refunds that should be declined',
   must_escalate: 'Needs support staff', no_escalation: 'Does not need support staff',
@@ -318,14 +360,19 @@ function renderTests(report) {
 }
 
 async function view(name) {
-  $('chat').hidden = name !== 'chat'; $('tests').hidden = name !== 'tests';
-  for (const id of ['chat', 'tests']) $(`show-${id}`).ariaCurrent = id === name ? 'page' : null;
+  for (const id of ['chat', 'staff', 'tests']) {
+    $(id).hidden = id !== name;
+    $(`show-${id}`).ariaCurrent = id === name ? 'page' : null;
+  }
+  $('signed-in').hidden = name === 'staff';
+  if (name === 'staff') await loadStaff();
   if (name === 'tests') {
     try { renderTests(await (await api('/api/results')).json()); }
     catch { $('tests').replaceChildren(el('h2', { textContent: 'The results could not be loaded' })); }
   }
 }
 $('show-chat').onclick = () => view('chat');
+$('show-staff').onclick = () => view('staff');
 $('show-tests').onclick = () => view('tests');
 
 api('/api/customers').then(r => r.json()).then(customers => {

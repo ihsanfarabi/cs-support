@@ -17,6 +17,7 @@ from pydantic import BaseModel, StringConstraints
 from .agent import Conversation, run_turn
 from .db import connect
 from .seed import refresh_dates, seed
+from .support import decide_refund
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +29,10 @@ class NewConversation(BaseModel):
 class Message(BaseModel):
     # None retries the last message after an error.
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)] | None
+
+
+class Decision(BaseModel):
+    approve: bool
 
 
 @dataclass
@@ -101,6 +106,23 @@ def create_app(
         threading.Thread(target=work, daemon=True).start()
         lines = (json.dumps(event) + "\n" for event in iter(events.get, None))
         return StreamingResponse(lines, media_type="application/x-ndjson")
+
+    @app.get("/api/reviews")
+    def reviews():
+        with closing(connect(db_path)) as conn:
+            return [dict(row) for row in conn.execute(
+                """select r.*, t.amount, t.counterparty, t.created_at, c.name as customer
+                   from refund_reviews r join transactions t on t.id = r.transaction_id
+                   join customers c on c.id = t.customer_id
+                   order by r.decision is not null, r.rowid"""
+            )]
+
+    @app.post("/api/reviews/{transaction_id}")
+    def decide(transaction_id: str, body: Decision):
+        with closing(connect(db_path)) as conn:
+            if not decide_refund(conn, transaction_id, body.approve, datetime.now(UTC)):
+                raise HTTPException(409, "This refund is not waiting for a decision.")
+        return {"ok": True}
 
     @app.get("/api/results")
     def results():
