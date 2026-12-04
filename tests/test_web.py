@@ -1,0 +1,145 @@
+import json
+import sqlite3
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from unittest.mock import Mock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.fakes import FakeClient, api_error, say, use
+from wallet_agent import web
+from wallet_agent.db import connect
+from wallet_agent.web import create_app
+
+
+@pytest.fixture
+def app_with(tmp_path):
+    def make(client):
+        return TestClient(create_app(str(tmp_path / "test.db"), client, str(tmp_path / "latest.json")))
+
+    return make
+
+
+@pytest.fixture
+def start():
+    def make(http, customer_id="rina"):
+        id = http.post("/api/conversations", json={"customer_id": customer_id}).json()["id"]
+        return f"/api/conversations/{id}/messages"
+
+    return make
+
+
+def events(response):
+    return [json.loads(line) for line in response.text.splitlines()]
+
+
+def test_chat_streams_events(app_with, start):
+    http = app_with(FakeClient(say("Hello")))
+    assert events(http.post(start(http), json={"text": "Hi"})) == [{"type": "reply", "text": "Hello"}]
+
+
+def test_lists_customers(app_with):
+    assert {"id": "rina", "name": "Rina"} in app_with(FakeClient()).get("/api/customers").json()
+
+
+def test_unknown_customer_or_conversation(app_with):
+    http = app_with(FakeClient())
+    assert http.post("/api/conversations", json={"customer_id": "nobody"}).status_code == 404
+    assert http.post("/api/conversations/nope/messages", json={"text": "Hi"}).status_code == 404
+
+
+@pytest.mark.parametrize("text", ["   ", "x" * 2001, None])
+def test_bad_text_never_reaches_claude(app_with, start, text):
+    client = FakeClient()
+    http = app_with(client)
+    assert http.post(start(http), json={"text": text}).status_code == 422
+    assert client.calls == []
+
+
+def test_retry_after_an_error(app_with, start):
+    http = app_with(FakeClient(api_error(), say("Hello")))
+    url = start(http)
+    assert events(http.post(url, json={"text": "Hi"}))[-1]["type"] == "error"
+    assert events(http.post(url, json={"text": None})) == [{"type": "reply", "text": "Hello"}]
+
+
+def test_closed_conversation_is_rejected(app_with, start):
+    http = app_with(FakeClient(say("")))
+    url = start(http)
+    assert events(http.post(url, json={"text": "Hi"}))[-1]["type"] == "closed"
+    assert http.post(url, json={"text": "Hi"}).status_code == 409
+
+
+def test_unexpected_failure_is_reported(app_with, start):
+    http = app_with(FakeClient(RuntimeError("bug"), say("Hello")))
+    url = start(http)
+    assert events(http.post(url, json={"text": "Hi"}))[-1]["type"] == "error"
+    assert http.post(url, json={"text": None}).status_code == 200
+
+
+def test_conversation_recovers_if_the_database_fails(app_with, start, monkeypatch):
+    http = app_with(FakeClient(say("Hello")))
+    url = start(http)
+    connect = web.connect
+    monkeypatch.setattr(web, "connect", Mock(side_effect=sqlite3.OperationalError("locked")))
+    assert events(http.post(url, json={"text": "Hi"}))[-1]["type"] == "error"
+    monkeypatch.setattr(web, "connect", connect)
+    assert events(http.post(url, json={"text": "Hi"}))[-1]["type"] == "reply"
+
+
+def test_demo_dates_stay_current(app_with, start, tmp_path):
+    http = app_with(FakeClient(use(("list_transactions", {})), say("Hi")))
+    conn = connect(str(tmp_path / "test.db"))
+    conn.execute("update transactions set created_at = '2020-01-01T00:00:00+00:00'")
+    result = events(http.post(start(http, "sari"), json={"text": "Hi"}))[0]["result"]
+    age = datetime.fromisoformat(result["now"]) - datetime.fromisoformat(result["transactions"][0]["created_at"])
+    assert timedelta(minutes=59) < age < timedelta(minutes=61)
+
+
+class BlockingClient(FakeClient):
+    def __init__(self, *responses):
+        super().__init__(*responses)
+        self.entered, self.release = threading.Event(), threading.Event()
+
+    def create(self, **request):
+        self.entered.set()
+        self.release.wait(5)
+        return super().create(**request)
+
+
+def test_second_message_and_reset_are_rejected_while_working(app_with, start):
+    client = BlockingClient(say("Done"))
+    http = app_with(client)
+    url = start(http)
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(http.post, url, json={"text": "Hi"})
+        assert client.entered.wait(5)
+        assert http.post(url, json={"text": "Hi again"}).status_code == 409
+        assert http.post("/api/reset").status_code == 409
+        client.release.set()
+        assert first.result().status_code == 200
+
+
+def test_reset_restores_data_and_ends_conversations(app_with, start):
+    refund = ("request_refund", {"transaction_id": "TRX-101"})
+    http = app_with(FakeClient(use(refund), say("Done"), use(refund), say("Done")))
+    url = start(http)
+    http.post(url, json={"text": "Refund"})
+    assert http.post("/api/reset").status_code == 200
+    assert http.post(url, json={"text": "Hi"}).status_code == 404
+    assert events(http.post(start(http), json={"text": "Refund"}))[0]["result"]["outcome"] == "refunded"
+
+
+def test_results_are_null_until_a_run_exists(app_with, tmp_path):
+    http = app_with(FakeClient())
+    assert http.get("/api/results").json() is None
+    (tmp_path / "latest.json").write_text('{"errors": 0}')
+    assert http.get("/api/results").json() == {"errors": 0}
+
+
+def test_page_never_inserts_html(app_with):
+    page = app_with(FakeClient()).get("/").text
+    assert "<title>" in page
+    assert "innerHTML" not in page and "insertAdjacentHTML" not in page

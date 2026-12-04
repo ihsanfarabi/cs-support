@@ -1,0 +1,76 @@
+"""Refunds and tickets. This is the only module that changes a customer's balance."""
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Literal
+
+MAX_AUTOMATIC_AMOUNT = 1_000_000
+MAX_AUTOMATIC_AGE = timedelta(days=30)
+
+
+@dataclass(frozen=True)
+class Context:
+    conn: sqlite3.Connection
+    customer_id: str
+    conversation_id: str
+    now: datetime
+
+
+@dataclass(frozen=True)
+class RefundResult:
+    outcome: Literal["refunded", "already_refunded", "not_found", "rejected", "escalated"]
+    reason: str
+    amount: int | None = None
+    ticket_id: int | None = None
+
+
+def request_refund(ctx: Context, transaction_id: str) -> RefundResult:
+    conn = ctx.conn
+    with conn:
+        conn.execute("begin immediate")
+        tx = conn.execute(
+            "select * from transactions where id = ? and customer_id = ?",
+            (transaction_id, ctx.customer_id),
+        ).fetchone()
+        if tx is None:
+            return RefundResult("not_found", "No such transaction on this account.")
+
+        refund = conn.execute(
+            "select amount from refunds where transaction_id = ?", (transaction_id,)
+        ).fetchone()
+        if refund:
+            return RefundResult("already_refunded", "This transaction was already refunded.", refund["amount"])
+
+        if tx["status"] != "failed":
+            return RefundResult("rejected", f"The transaction is {tx['status']}, not failed.")
+        if not tx["deducted"]:
+            return RefundResult("rejected", "The balance was not deducted for this transaction.")
+
+        reason = None
+        if tx["amount"] > MAX_AUTOMATIC_AMOUNT:
+            reason = "The amount is over the automatic refund limit of Rp1,000,000."
+        elif ctx.now - datetime.fromisoformat(tx["created_at"]) > MAX_AUTOMATIC_AGE:
+            reason = "The transaction is more than 30 days old."
+        if reason:
+            ticket_id = escalate(ctx, f"Refund review for {transaction_id}: {reason}")
+            return RefundResult("escalated", reason, ticket_id=ticket_id)
+
+        conn.execute(
+            "insert into refunds (transaction_id, amount, created_at) values (?, ?, ?)",
+            (transaction_id, tx["amount"], ctx.now.isoformat()),
+        )
+        conn.execute(
+            "update customers set balance = balance + ? where id = ?", (tx["amount"], ctx.customer_id)
+        )
+        return RefundResult("refunded", "All refund rules passed.", tx["amount"])
+
+
+def escalate(ctx: Context, reason: str) -> int:
+    """Create this conversation's ticket, or add a reason to it. Returns the ticket ID."""
+    return ctx.conn.execute(
+        """insert into tickets (conversation_id, customer_id, reason, created_at) values (?, ?, ?, ?)
+           on conflict (conversation_id) do update set reason = reason || char(10) || excluded.reason
+           returning id""",
+        (ctx.conversation_id, ctx.customer_id, reason, ctx.now.isoformat()),
+    ).fetchone()[0]

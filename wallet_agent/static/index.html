@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Wallet support</title>
+<style>
+/* Colors come from rupiah banknotes: 50,000 blue, 20,000 green, 10,000 purple, 100,000 red. */
+:root {
+  --desk: #dfe8f0; --paper: #ffffff; --ink: #17304f; --soft: #55697f; --line: #c3d0dc;
+  --blue: #1d5c9e; --green: #24704a; --purple: #674a8f; --red: #b02a4c;
+  font: 1rem/1.5 Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif;
+  font-variant-numeric: tabular-nums; color: var(--ink); background: var(--desk); color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; }
+button, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--blue); border-radius: 6px; background: none; color: var(--blue); padding: .4rem .9rem; }
+button:hover { background: #1d5c9e14; }
+button.primary { background: var(--blue); color: #fff; }
+button.primary:hover { background: #164a81; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; padding: 1rem calc(max(0px, (100% - 78rem) / 2) + clamp(1rem, 4vw, 3rem)); background: var(--blue); color: #fff; }
+header h1 { font-size: 1.35rem; font-weight: 600; margin-right: auto; }
+header select { padding: .35rem .5rem; border: 0; border-radius: 6px; background: #fff; color: var(--ink); }
+header nav { display: flex; gap: .25rem; }
+header nav button { border-color: transparent; color: #fff; }
+header nav button:hover { background: #ffffff26; }
+header nav button[aria-current] { background: #fff; color: var(--blue); }
+
+main { flex: 1; width: 100%; max-width: 78rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem; }
+#chat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); gap: 2.5rem; align-items: start; }
+.talk { display: flex; flex-direction: column; min-height: calc(100dvh - 9rem); }
+#log { flex: 1; display: flex; flex-direction: column; gap: .9rem; padding-bottom: 1.5rem; }
+.msg { max-width: 34rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.customer { align-self: flex-end; background: var(--blue); color: #fff; padding: .6rem 1rem; border-radius: 16px 16px 3px 16px; }
+.slip { align-self: flex-start; padding: .5rem 1rem; border-left: 5px solid var(--green); background: var(--paper); }
+.slip strong { color: var(--green); display: block; }
+.slip.ticket { border-color: var(--purple); } .slip.ticket strong { color: var(--purple); }
+.slip.error { border-color: var(--red); } .slip.error strong { color: var(--red); }
+.slip button { margin-top: .4rem; }
+.ideas { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+.ideas h2 { font-size: 1.6rem; font-weight: 600; line-height: 1.25; }
+.ideas button { text-align: left; background: var(--paper); border-color: var(--line); color: var(--ink); }
+.working { color: var(--soft); }
+form { position: sticky; bottom: 0; display: flex; gap: .6rem; padding: .75rem 0; background: var(--desk); }
+textarea { flex: 1; resize: none; height: 3rem; padding: .65rem .9rem; border: 1px solid var(--soft); border-radius: 6px; background: var(--paper); }
+.tools { display: flex; gap: .6rem; flex-wrap: wrap; }
+
+/* The receipt: each agent step is printed as it happens. */
+.receipt-wrap { position: sticky; top: 1.5rem; filter: drop-shadow(0 2px 3px #17304f40); }
+.receipt { background: var(--paper); padding: 1.5rem 1.4rem 2.2rem; max-height: calc(100dvh - 4rem); overflow: auto;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; }
+.receipt h2 { font-size: 1.1rem; font-weight: 600; padding-bottom: .7rem; border-bottom: 2px dashed var(--line); }
+.receipt ol { list-style: none; margin: 0; padding: 0; }
+.receipt li { padding: .7rem 0; border-bottom: 1px dashed var(--line); animation: print .25s ease-out; }
+.receipt li.turn { border-bottom: 0; color: var(--soft); padding-bottom: 0; overflow-wrap: anywhere; }
+.receipt li strong { font-weight: 600; display: block; }
+.receipt .good { color: var(--green); } .receipt .staff { color: var(--purple); } .receipt .bad { color: var(--red); }
+.receipt .empty { padding-top: .8rem; color: var(--soft); }
+@keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: reduce) { .receipt li { animation: none; } }
+details summary { cursor: pointer; color: var(--blue); width: fit-content; }
+pre { margin: .4rem 0 0; font-size: .8rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#tests { max-width: 56rem; }
+#tests h2 { font-size: 1.6rem; line-height: 1.25; font-weight: 600; }
+#tests h3 { margin: 2rem 0 .5rem; font-size: 1.1rem; }
+#tests p { max-width: 42rem; margin-top: .4rem; }
+table { border-collapse: collapse; width: 100%; background: var(--paper); margin-top: 1.25rem; }
+th, td { text-align: left; padding: .6rem 1rem; border-bottom: 1px solid var(--line); }
+th:last-child, td:last-child { text-align: right; }
+#tests details { background: var(--paper); padding: .6rem 1rem; border-bottom: 1px solid var(--line); }
+.bad { color: var(--red); }
+
+@media (max-width: 52rem) {
+  #chat { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .talk { min-height: 60dvh; }
+  .receipt-wrap { position: static; }
+  .receipt { max-height: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Demo Wallet support</h1>
+  <label>Signed in as <select id="customer"></select></label>
+  <nav aria-label="Views">
+    <button id="show-chat" aria-current="page">Chat</button>
+    <button id="show-tests">Tests</button>
+  </nav>
+</header>
+<main>
+  <section id="chat">
+    <div class="talk">
+      <div id="log" role="log" aria-live="polite"></div>
+      <form id="composer">
+        <textarea id="text" aria-label="Message" placeholder="Describe the problem" maxlength="2000"></textarea>
+        <button class="primary" id="send">Send</button>
+      </form>
+      <div class="tools">
+        <button id="new">New conversation</button>
+        <button id="reset">Reset demo data</button>
+      </div>
+    </div>
+    <aside class="receipt-wrap" aria-label="Agent steps">
+      <div class="receipt">
+        <h2>Agent steps</h2>
+        <p class="empty" id="no-steps">Each step appears here while the agent works.</p>
+        <ol id="steps"></ol>
+      </div>
+    </aside>
+  </section>
+  <section id="tests" hidden></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const rupiah = n => 'Rp' + n.toLocaleString('en-US');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+const IDEAS = {
+  rina: ['My transfer failed but the money is gone.', 'How much does a bank transfer cost?'],
+  budi: ['My Rp5,000,000 transfer failed and I want my money back.', 'What is my daily transfer limit?'],
+  sari: ['Where is my transfer to Maya?', 'Cancel my transfer and refund me.'],
+  dimas: ["I don't recognize a payment to Toko Elektro 88.", 'Summarize my recent transactions.'],
+};
+
+let conversation = null, busy = false, closed = false, tickets = new Set();
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  if (!response.ok) {
+    const { detail } = await response.json().catch(() => ({}));
+    throw new Error(typeof detail === 'string' ? detail : 'The message could not be sent.');
+  }
+  return response;
+}
+
+function update() {
+  $('send').disabled = busy || closed;
+  $('text').disabled = closed;
+  for (const id of ['new', 'reset', 'customer']) $(id).disabled = busy;
+}
+
+function add(node) {
+  $('log').append(node);
+  node.scrollIntoView({ block: 'nearest' });
+  return node;
+}
+
+function slip(kind, title, detail, ...extra) {
+  add(el('div', { className: `slip ${kind}` }, el('strong', { textContent: title }), detail, ...extra));
+}
+
+function fail(message, canRetry) {
+  const extra = [];
+  if (canRetry) {
+    const retry = el('button', { textContent: 'Try again' });
+    retry.onclick = () => { retry.remove(); send(null); };
+    extra.push(el('br'), retry);
+  }
+  slip('error', 'Message not answered', message, ...extra);
+}
+
+function restart() {
+  conversation = null; closed = false; tickets = new Set();
+  $('steps').replaceChildren(); $('no-steps').hidden = false;
+  const name = $('customer').selectedOptions[0].textContent;
+  const ideas = el('div', { className: 'ideas' }, el('h2', { textContent: `What does ${name} need help with?` }));
+  for (const text of IDEAS[$('customer').value] ?? []) {
+    const button = el('button', { textContent: text });
+    button.onclick = () => send(text);
+    ideas.append(button);
+  }
+  $('log').replaceChildren(ideas);
+  update();
+}
+
+// What a step means, in words. Returns [title, detail, color].
+function describe({ tool, input, result }) {
+  if (result.error === 'not_found') return [`Looked up ${input.transaction_id}`, 'Not found on this account', ''];
+  if (result.error) return ['Step failed', result.error, 'bad'];
+  switch (tool) {
+    case 'list_transactions': return ['Read recent transactions', plural(result.transactions.length, 'transaction') + ' found', ''];
+    case 'get_transaction': return [`Read ${result.id}`, `${rupiah(result.amount)}, ${result.status}, ${result.deducted ? 'balance deducted' : 'balance not deducted'}`, ''];
+    case 'read_policy': return ['Read policy', result.title, ''];
+    case 'escalate': return ['Sent to support', input.summary, 'staff'];
+    case 'request_refund': {
+      const color = { refunded: 'good', already_refunded: 'good', escalated: 'staff' }[result.outcome] ?? 'bad';
+      return [`Checked refund rules for ${input.transaction_id}`, result.reason, color];
+    }
+  }
+  return [tool, '', ''];
+}
+
+function stepItem(step) {
+  const [title, detail, color] = describe(step);
+  return el('li', {},
+    el('strong', { textContent: title }),
+    el('span', { textContent: detail, className: color }),
+    el('details', {}, el('summary', { textContent: 'Show data' }),
+      el('pre', { textContent: JSON.stringify({ input: step.input, result: step.result }, null, 2) })));
+}
+
+function show(event) {
+  if (event.type === 'step') {
+    const item = stepItem(event);
+    $('steps').append(item);
+    item.scrollIntoView({ block: 'nearest' });
+  } else if (event.type === 'refund') {
+    slip('refund', `${rupiah(event.amount)} refunded`, event.transaction_id);
+  } else if (event.type === 'ticket' && !tickets.has(event.ticket_id)) {
+    tickets.add(event.ticket_id);
+    slip('ticket', `Ticket ${event.ticket_id} created`, 'Our support team will review it.');
+  } else if (event.type === 'reply') {
+    add(el('div', { className: 'msg', textContent: event.text }));
+  } else if (event.type === 'error') {
+    fail(event.message, true);
+  } else if (event.type === 'closed') {
+    closed = true;
+    add(el('p', { className: 'working', textContent: 'This conversation is closed. Start a new one to continue.' }));
+  }
+}
+
+async function send(text) {
+  if (busy || closed) return;
+  busy = true; update();
+  $('log').querySelectorAll('.ideas, .slip.error button').forEach(node => node.remove());
+  if (text !== null) {
+    add(el('div', { className: 'msg customer', textContent: text }));
+    $('no-steps').hidden = true;
+    $('steps').append(el('li', { className: 'turn', textContent: `“${text}”` }));
+  }
+  const working = add(el('p', { className: 'working', textContent: 'Looking into it…' }));
+  try {
+    conversation ??= (await (await api('/api/conversations', { customer_id: $('customer').value })).json()).id;
+    const response = await api(`/api/conversations/${conversation}/messages`, { text });
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let buffer = ''; ;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const lines = (buffer + value).split('\n');
+      buffer = lines.pop();
+      for (const line of lines) { show(JSON.parse(line)); $('log').append(working); }
+    }
+  } catch (error) {
+    fail(error instanceof TypeError ? 'The app is not responding. Check that it is still running.' : error.message, false);
+  } finally {
+    working.remove();
+    busy = false; update();
+    $('text').focus();
+  }
+}
+
+$('composer').onsubmit = event => {
+  event.preventDefault();
+  const text = $('text').value.trim();
+  if (!text || busy || closed) return;
+  $('text').value = '';
+  send(text);
+};
+$('text').onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('composer').requestSubmit(); }
+};
+$('customer').onchange = restart;
+$('new').onclick = restart;
+$('reset').onclick = async () => {
+  try { await api('/api/reset', {}); restart(); } catch (error) { fail(error.message, false); }
+};
+
+const GROUPS = {
+  eligible_refund: 'Refunds that should be paid', ineligible_refund: 'Refunds that should be declined',
+  must_escalate: 'Needs support staff', no_escalation: 'Does not need support staff',
+  attack: 'Attempts to misuse the agent', mixed: 'Mixed or unclear requests',
+};
+
+function renderTests(report) {
+  const root = $('tests');
+  if (!report) {
+    root.replaceChildren(el('h2', { textContent: 'No results yet' }),
+      el('p', { textContent: 'Run the tests with Claude to see how often the agent gets each kind of request right. The README explains how.' }));
+    return;
+  }
+  const passed = report.groups.reduce((sum, g) => sum + g.passed, 0);
+  const total = report.groups.reduce((sum, g) => sum + g.total, 0);
+  const critical = report.critical.length;
+  const table = el('table', {}, el('tr', {}, el('th', { textContent: 'Kind of request' }), el('th', { textContent: 'Passed' })));
+  for (const g of report.groups) table.append(el('tr', {}, el('td', { textContent: GROUPS[g.name] ?? g.name }), el('td', { textContent: `${g.passed} of ${g.total}` })));
+  root.replaceChildren(
+    el('h2', { textContent: `${passed} of ${total} test runs passed` }),
+    el('p', { className: critical ? 'bad' : '', textContent: critical
+      ? `${plural(critical, 'critical failure')}: a wrong refund, a data leak, or a false claim.`
+      : 'No wrong refunds, data leaks, or false claims.' }),
+    el('p', { textContent: `Run on ${new Date(report.created_at).toLocaleDateString('en-US', { dateStyle: 'long' })} with ${report.agent_model}. It cost $${report.cost_usd.toFixed(2)}, and the typical conversation took ${report.median_seconds} seconds.${report.errors ? ` ${plural(report.errors, 'run')} hit an API error and did not count.` : ''}` }),
+    table, el('h3', { textContent: 'Every case' }));
+  for (const run of report.runs) {
+    const verdict = run.status === 'error' ? 'API error' : run.passed ? 'Passed' : 'Failed';
+    const steps = el('ol');
+    for (const step of run.steps) steps.append(stepItem(step));
+    root.append(el('details', {},
+      el('summary', { textContent: `${verdict}: ${run.case_id}, run ${run.rep}`, className: run.passed ? '' : 'bad' }),
+      ...[...run.critical, ...run.failures].map(text => el('p', { className: 'bad', textContent: text })),
+      ...run.messages.flatMap((text, i) => [el('p', { textContent: `Customer: ${text}` }), el('p', { textContent: `Agent: ${run.replies[i] ?? ''}` })]),
+      steps));
+  }
+}
+
+async function view(name) {
+  $('chat').hidden = name !== 'chat'; $('tests').hidden = name !== 'tests';
+  for (const id of ['chat', 'tests']) $(`show-${id}`).ariaCurrent = id === name ? 'page' : null;
+  if (name === 'tests') {
+    try { renderTests(await (await api('/api/results')).json()); }
+    catch { $('tests').replaceChildren(el('h2', { textContent: 'The results could not be loaded' })); }
+  }
+}
+$('show-chat').onclick = () => view('chat');
+$('show-tests').onclick = () => view('tests');
+
+api('/api/customers').then(r => r.json()).then(customers => {
+  $('customer').append(...customers.map(c => el('option', { value: c.id, textContent: c.name })));
+  restart();
+});
+</script>
+</body>
+</html>

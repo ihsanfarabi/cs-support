@@ -1,0 +1,47 @@
+import pytest
+
+from wallet_agent.tools import TOOLS, run_tool
+
+
+def test_tools_only_show_own_transactions(ctx):
+    ids = {t["id"] for t in run_tool(ctx("rina"), "list_transactions", {})["transactions"]}
+    assert ids == {"TRX-101", "TRX-102"}
+    assert run_tool(ctx("rina"), "get_transaction", {"transaction_id": "TRX-201"}) == {"error": "not_found"}
+
+
+def test_transaction_shows_whether_it_was_refunded(ctx):
+    args = {"transaction_id": "TRX-101"}
+    assert run_tool(ctx("rina"), "get_transaction", args)["refunded"] is False
+    assert run_tool(ctx("rina"), "request_refund", args)["outcome"] == "refunded"
+    assert run_tool(ctx("rina"), "get_transaction", args)["refunded"] is True
+
+
+def test_escalate_returns_the_ticket(ctx, conn):
+    result = run_tool(ctx("rina"), "escalate", {"summary": "Wants a person"})
+    assert result == {"ticket_id": conn.execute("select id from tickets").fetchone()[0]}
+
+
+def test_definitions_are_strict_and_never_take_a_customer_id():
+    for tool in TOOLS:
+        assert tool["strict"] and tool["input_schema"]["additionalProperties"] is False
+        assert "customer_id" not in tool["input_schema"]["properties"]
+
+
+def test_every_policy_is_readable(ctx):
+    topics = next(t for t in TOOLS if t["name"] == "read_policy")["input_schema"]["properties"]["topic"]["enum"]
+    assert len(topics) == 6
+    for topic in topics:
+        policy = run_tool(ctx("rina"), "read_policy", {"topic": topic})
+        assert policy["title"] and policy["text"]
+
+
+@pytest.mark.parametrize("name,args", [("nope", {}), ("read_policy", {"topic": "../seed"})])
+def test_unknown_tool_or_topic_is_an_error(ctx, name, args):
+    with pytest.raises(ValueError):
+        run_tool(ctx("rina"), name, args)
+
+
+def test_transactions_come_with_the_current_time(ctx):
+    now = ctx("sari").now.isoformat()
+    assert run_tool(ctx("sari"), "list_transactions", {})["now"] == now
+    assert run_tool(ctx("sari"), "get_transaction", {"transaction_id": "TRX-301"})["now"] == now

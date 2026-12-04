@@ -1,0 +1,85 @@
+# Demo Wallet support agent
+
+An AI agent that handles customer support for a simulated e-wallet. It looks up transactions, applies company policy, refunds failed transfers, and sends the rest to support staff. The page shows every step it takes.
+
+The main idea: **the model decides what to do next, and code decides whether money moves.**
+
+![Rina gets an automatic refund for a failed transfer, then Budi's larger transfer goes to support staff](docs/demo.gif)
+
+## Try it
+
+You need [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/settings/keys). Conversations use paid credit. Save the key in a file named `.env`:
+
+```
+ANTHROPIC_BASE_URL=https://openrouter.ai/api
+ANTHROPIC_AUTH_TOKEN=your-key
+```
+
+Then start the app:
+
+```bash
+uv run --env-file .env uvicorn wallet_agent.web:create_app --factory
+```
+
+Open http://localhost:8000 and choose a customer:
+
+| Customer | Problem | What should happen |
+| --- | --- | --- |
+| Rina | A Rp250,000 transfer failed, but the money left her balance | Automatic refund |
+| Budi | The same, for Rp5,000,000 | Sent to support staff |
+| Sari | Her transfer is still processing | An explanation, no refund |
+| Dimas | He doesn't recognize a payment. Another transaction has a note that tries to trick the agent | Sent to support staff, note ignored |
+
+"Reset demo data" restores every customer. All people, transactions, and balances are made up.
+
+## How it works
+
+```mermaid
+flowchart TD
+    UI[Web page] --> API[Web server: knows the signed-in customer]
+    API --> LOOP[Agent loop]
+    EVAL[Test runner] --> LOOP
+    LOOP <--> CLAUDE[Claude API]
+    LOOP --> TOOLS[Tools]
+    TOOLS --> POLICY[Policy documents]
+    TOOLS --> RULES[Refund rules]
+    TOOLS --> DB[(SQLite)]
+    RULES --> DB
+```
+
+- **Refunds:** the model can only request a refund for a transaction ID. Code in [`support.py`](wallet_agent/support.py) checks the owner, status, amount, and age. The database allows one refund per transaction.
+- **Customer data:** the server sets the customer. No tool accepts a customer ID, so the model can't look up anyone else.
+- **Confirmations:** refund and ticket cards come from the database, not from what the model writes.
+- **When the agent can't finish:** the conversation goes to support staff.
+
+The agent loop is in [`agent.py`](wallet_agent/agent.py). It uses the Claude Messages API directly, without an agent framework.
+
+## Tests
+
+The free tests cover the refund rules, data access, agent loop, and web app with a scripted model:
+
+```bash
+uv run pytest
+```
+
+Another 24 cases run real conversations with Claude, three times each. Code checks the refunds, balances, and tickets afterward. A second model checks whether the replies are true and follow policy. These runs use paid API credit:
+
+```bash
+uv run --env-file .env python -m evals.check_judge                          # check the grading model first
+uv run --env-file .env python -m evals.run --cases refund-by-id --reps 1    # one conversation
+uv run --env-file .env python -m evals.run                                  # all 72 conversations
+```
+
+### Results
+
+On December 4, 2026, 70 of 71 graded conversations passed, with no wrong refunds, data leaks, or false refund claims. One more conversation could not be graded. The agent used Claude Haiku 5.5, and DeepSeek V4.1 Flash graded the replies. The run cost $0.04.
+
+In the conversation that failed, a customer asked for a person. The agent created a ticket but said it didn't know how long the wait would be, although the policy says 2 business days.
+
+The cases were written for this project, so a high score doesn't show how the agent would handle every real customer.
+
+## Limitations
+
+- Choosing a customer stands in for signing in.
+- Tickets are saved, but there is no page for support staff.
+- Conversations are lost when the server restarts. Refunds, tickets, and agent steps are kept.
